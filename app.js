@@ -233,7 +233,13 @@ function shareDub(url) { navigator.clipboard.writeText(url); alert("🔗 Lien co
 
 async function showProfile() {
   if (!currentUser) return openAuth();
-  const { data: myDubs } = await sb.from('dubs').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false });
+  
+  const { data: myDubs } = await sb
+    .from('dubs')
+    .select('*, likes(count), comments(count)')
+    .eq('user_id', currentUser.id)
+    .order('created_at', { ascending: false });
+
   document.getElementById('appView').innerHTML = `
     <div class="card" style="text-align:center; margin-bottom:12px;">
       <h2 style="color:#22d3ee; font-size:16px;">@${currentProfile?.username}</h2>
@@ -245,14 +251,23 @@ async function showProfile() {
     </div>
     <div class="grid-2">
       ${(myDubs||[]).map(d => `
-        <div style="position:relative;">
-          <video src="${d.video_url}" controls playsinline style="border-radius:10px; aspect-ratio:9/16; background:#000; width:100%;"></video>
+        <div style="position:relative; background:#0f172a; border-radius:10px; overflow:hidden; padding-bottom:6px;">
+          <video src="${d.video_url}" controls playsinline style="aspect-ratio:9/16; background:#000; width:100%; display:block;"></video>
           <button onclick="deleteDub('${d.id}', '${d.video_url}')" style="position:absolute; top:6px; right:6px; background:rgba(239,68,68,0.9); color:#fff; border:none; border-radius:50%; width:28px; height:28px; font-size:14px; cursor:pointer;">🗑️</button>
+          <div style="display:flex; justify-content:space-around; align-items:center; padding-top:6px;">
+            <button onclick="toggleLike('${d.id}', this)" style="background:none; border:none; color:#fff; font-size:12px; cursor:pointer;">
+              ❤️ <span>${d.likes?.[0]?.count || 0}</span>
+            </button>
+            <button onclick="commentDub('${d.id}')" style="background:none; border:none; color:#22d3ee; font-size:12px; cursor:pointer;">
+              💬 <span>${d.comments?.[0]?.count || 0}</span>
+            </button>
+          </div>
         </div>
       `).join('')}
     </div>
   `;
 }
+
 
 async function deleteDub(dubId, videoUrl) {
   if (!confirm("Supprimer définitivement cette vidéo ?")) return;
