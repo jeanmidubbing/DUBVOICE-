@@ -371,9 +371,10 @@ async function showAdmin() {
   view.innerHTML = '<p style="text-align:center; color:#c084fc;">Chargement des statistiques...</p>';
 
   // 1. Récupération des profils, doublages et likes
-  const { data: allProfiles } = await sb.from('profiles').select('id, username').order('created_at', { ascending: false });
+  
+  const { data: allProfiles } = await sb.from('profiles').select('id, username');
   const { count: totalDubs } = await sb.from('dubs').select('*', { count: 'exact', head: true });
-  const { data: recentLikes } = await sb.from('likes').select('user_id, dub_id').order('created_at', { ascending: false }).limit(15);
+  const { data: recentLikes } = await sb.from('likes').select('user_id, dub_id');
 
   const userMap = Object.fromEntries((allProfiles || []).map(p => [p.id, p.username]));
 
