@@ -183,8 +183,52 @@ async function publishDub() {
   closeStudio(); showFeed();
 }
 
-async function likeDub(id) { if (!currentUser) return openAuth(); await sb.from('likes').upsert({ user_id: currentUser.id, dub_id: id }); alert("❤️ Liké !"); }
-async function commentDub(id) { if (!currentUser) return openAuth(); const t = prompt("Commentaire :"); if (t) { await sb.from('comments').insert({ user_id: currentUser.id, dub_id: id, content: t }); alert("💬 Envoyé !"); } }
+async function toggleLike(dubId, btn) {
+  // 1. Si l'utilisateur n'est pas connecté, on ouvre la fenêtre de connexion
+  if (!currentUser) return openAuth();
+
+  // 2. On récupère le chiffre actuel écrit à côté du cœur dans le bouton
+  const countSpan = btn.querySelector('span');
+  let count = parseInt(countSpan.innerText) || 0;
+
+  // 3. On demande à Supabase si cet utilisateur a déjà liké cette vidéo
+  const { data: existing, error } = await sb
+    .from('likes')
+    .select('id')
+    .eq('user_id', currentUser.id)
+    .eq('dub_id', dubId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Erreur vérification like :", error.message);
+    return;
+  }
+
+  // 4. Si le like existe déjà -> on le supprime (Unlike)
+  if (existing) {
+    const { error: delError } = await sb
+      .from('likes')
+      .delete()
+      .eq('id', existing.id);
+
+    if (!delError) {
+      countSpan.innerText = Math.max(0, count - 1); // On baisse le compteur de 1
+      btn.style.color = '#ffffff'; // Le cœur redevient blanc
+    }
+  } 
+  // 5. Sinon -> on ajoute le like dans Supabase
+  else {
+    const { error: insError } = await sb
+      .from('likes')
+      .insert({ user_id: currentUser.id, dub_id: dubId });
+
+    if (!insError) {
+      countSpan.innerText = count + 1; // On augmente le compteur de 1
+      btn.style.color = '#ef4444'; // Le cœur devient rouge
+    }
+  }
+}
+
 function shareDub(url) { navigator.clipboard.writeText(url); alert("🔗 Lien copié !"); }
 
 async function showProfile() {
