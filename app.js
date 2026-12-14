@@ -472,45 +472,68 @@ async function downloadVideoFile(url, authorName) {
 
 async function showFeed() {
   const view = document.getElementById('appView');
+  view.innerHTML = `<p style="text-align:center; color:#22d3ee; padding-top:30vh; font-size:13px;">Chargement des doublages...</p>`;
+
   const { data: dubs, error } = await sb.rpc('get_random_dubs', { limit_count: 15 });
-  if (error) { view.innerHTML = `<div class="card" style="color:#f87171; font-size:12px;">Erreur : ${error.message}</div>`; return; }
+  if (error) {
+    view.innerHTML = `<div class="card" style="color:#f87171; font-size:12px;">Erreur : ${error.message}</div>`;
+    return;
+  }
   if (!dubs || dubs.length === 0) {
     view.innerHTML = `<div class="card" style="text-align:center;"><p style="color:#94a3b8; margin-bottom:12px; font-size:13px;">Aucun doublage publié pour l'instant.</p><button onclick="showTemplates()" class="btn-cyan">🎙️ Choisir une bande rythmo</button></div>`;
     return;
   }
-  const dub = dubs[0];
-  const { data: author } = await sb.from('profiles').select('username').eq('id', dub.user_id).single();
-  const safeName = (author?.username || 'Anonyme').replace(/'/g, "\\'");
 
-  let parentTag = '';
-  if (dub.parent_dub_id) {
-    const { data: pDub } = await sb.from('dubs').select('user_id').eq('id', dub.parent_dub_id).single();
-    if (pDub) {
-      const { data: pAuthor } = await sb.from('profiles').select('username').eq('id', pDub.user_id).single();
-      if (pAuthor) {
-        const safeParent = pAuthor.username.replace(/'/g, "\\'");
-        parentTag = `<div onclick="viewPublicProfile('${pDub.user_id}', '${safeParent}')" style="color:#c084fc; font-size:11px; cursor:pointer; text-decoration:underline;">🤝 Duo avec @${pAuthor.username}</div>`;
-      }
-    }
-  }
+  // Récupération de tous les pseudos (auteurs + créateurs des duos)
+  const allUserIds = [...new Set(dubs.map(d => d.user_id))];
+  const { data: profiles } = await sb.from('profiles').select('id, username').in('id', allUserIds);
+  const userMap = Object.fromEntries((profiles || []).map(p => [p.id, p.username]));
 
   view.innerHTML = `
-    <div class="video-box">
-      <video src="${dub.video_url}" controls autoplay loop playsinline></video>
-      <div class="overlay-info">
-        <div onclick="viewPublicProfile('${dub.user_id}', '${safeName}')" style="color:#22d3ee; font-weight:700; font-size:14px; cursor:pointer; display:inline-block;">@${author?.username || 'Anonyme'} ↗</div>
-        ${parentTag}
-        <div style="font-size:12px; margin-top:4px;">${dub.caption || ''}</div>
-      </div>
-      <div class="side-actions">
-        <button onclick="likeDub('${dub.id}')">❤️<span>${dub.likes_count}</span></button>
-        <button onclick="commentDub('${dub.id}')">💬<span>Avis</span></button>
-        <button onclick="openStudio(null,'Faire un Duo','${dub.video_url}','${dub.id}')">🎭<span>Duo</span></button>
-        <button onclick="downloadVideoFile('${dub.video_url}', '${safeName}')">⬇️<span>TikTok</span></button>
-        <button onclick="shareDub('${dub.video_url}')">🔗<span>Lien</span></button>
-        <button onclick="showFeed()" style="background:#06b6d4; color:#000; border-radius:50%; width:36px; height:36px; font-size:16px;">🎲</button>
-      </div>
-    </div>`;
+    <div id="randomScrollFeed" style="height: calc(100vh - 140px); overflow-y: scroll; scroll-snap-type: y mandatory; border-radius: 14px; background: #000;">
+      ${dubs.map(dub => {
+        const username = userMap[dub.user_id] || 'Anonyme';
+        const safeName = username.replace(/'/g, "\\'");
+
+        return `
+          <div class="video-box" style="height: 100%; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; margin-bottom: 0;">
+            
+            <video src="${dub.video_url}" loop playsinline onclick="this.paused ? this.play() : this.pause()" style="width:100%; height:100%; object-fit:cover;"></video>
+            
+            <div class="overlay-info">
+              <div onclick="viewPublicProfile('${dub.user_id}', '${safeName}')" style="color:#22d3ee; font-weight:700; font-size:13px; cursor:pointer;">@${username}</div>
+              ${dub.parent_dub_id ? `<div style="color:#c084fc; font-size:11px; margin-top:2px;">🤝 En Duo</div>` : ''}
+              <div style="font-size:12px; margin-top:4px;">${dub.caption || ''}</div>
+            </div>
+
+            <div class="side-actions">
+              <button onclick="toggleLike('${dub.id}', this)">❤️<span>${dub.likes_count || 0}</span></button>
+              <button onclick="commentDub('${dub.id}')">💬<span>Avis</span></button>
+              <button onclick="openStudio(null,'Faire un Duo','${dub.video_url}','${dub.id}')">🎭<span>Duo</span></button>
+              <button onclick="downloadDub('${dub.video_url}', '${safeName}')">⬇️<span>Sauver</span></button>
+              <button onclick="shareDub('${dub.video_url}')">🔗<span>Partager</span></button>
+              <button onclick="showFeed()" title="Re-mélanger" style="background:#06b6d4; color:#000; border-radius:50%; width:36px; height:36px; font-size:16px;">🎲</button>
+            </div>
+
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  // Lecture et pause automatiques au scroll
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.play().catch(() => {});
+      } else {
+        entry.target.pause();
+        entry.target.currentTime = 0;
+      }
+    });
+  }, { threshold: 0.6 });
+
+  document.querySelectorAll('#randomScrollFeed video').forEach(v => observer.observe(v));
 }
 
 init();
