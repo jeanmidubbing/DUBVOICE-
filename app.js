@@ -1,8 +1,9 @@
 const SUPABASE_URL = "https://" + "vnetjmatoszhiiqgqqld.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZuZXRqbWF0b3N6aGlpcWdxcWxkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNTQ1MjIsImV4cCI6MjExMjgzMDUyMn0.dKcBXS9uIohX7qhS_70kEZC_UvrvAuz9O8_ZuSCjAVM";
+const SUPABASE_KEY = "sb_publishable_OF2Bp_BZk1VfSP2kcGEfkQ_d4IIU4R6";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null, currentProfile = null, currentFilter = 'ALL', selectedTemplate = null, parentDub = null;
+let mediaRecorder = null, recordedChunks = [], recordedBlob = null, activeStream = null;
 
 async function init() {
   try {
@@ -17,7 +18,7 @@ async function init() {
     }
     showFeed();
   } catch (err) {
-    document.getElementById('appView').innerHTML = `<div class="card" style="color:#f87171; font-size:12px;">Erreur de connexion : ${err.message}</div>`;
+    document.getElementById('appView').innerHTML = `<div class="card" style="color:#f87171; font-size:12px;">Erreur : ${err.message}</div>`;
   }
 }
 
@@ -83,25 +84,92 @@ async function showTemplates() {
 
 function openStudio(tid, title, url, pid) {
   if (!currentUser) return openAuth();
-  selectedTemplate = tid; parentDub = pid;
+  selectedTemplate = tid; parentDub = pid; recordedBlob = null;
   document.getElementById('studioTitle').innerText = title;
-  document.getElementById('studioPreview').src = url;
+  const preview = document.getElementById('studioPreview');
+  preview.src = url; preview.controls = true;
   document.getElementById('downloadTemplateBtn').href = url;
+  document.getElementById('recordStatus').innerText = "";
+  document.getElementById('liveCamPreview').classList.add('hidden');
   document.getElementById('studioModal').classList.remove('hidden');
 }
-function closeStudio() { document.getElementById('studioModal').classList.add('hidden'); }
+
+function closeStudio() {
+  stopStream();
+  document.getElementById('studioPreview').pause();
+  document.getElementById('studioModal').classList.add('hidden');
+}
+
+function stopStream() {
+  if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
+}
+
+async function toggleRecording() {
+  const btn = document.getElementById('recordBtn');
+  const status = document.getElementById('recordStatus');
+  const preview = document.getElementById('studioPreview');
+  const cam = document.getElementById('liveCamPreview');
+  const mode = document.getElementById('dubModeSelect').value;
+
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.stop();
+    preview.pause();
+    stopStream();
+    btn.innerText = "🔄 Recommencer";
+    btn.style.background = "#f59e0b";
+    return;
+  }
+
+  try {
+    const needVideo = (mode === 'split_horizontal' || mode === 'overlay');
+    activeStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: needVideo ? { facingMode: "user" } : false });
+    if (needVideo) { cam.srcObject = activeStream; cam.classList.remove('hidden'); }
+    else { cam.classList.add('hidden'); }
+
+    recordedChunks = [];
+    mediaRecorder = new MediaRecorder(activeStream);
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      recordedBlob = new Blob(recordedChunks, { type: needVideo ? 'video/webm' : 'audio/webm' });
+      status.innerText = "✅ Prise enregistrée ! Tu peux cliquer sur Publier.";
+    };
+
+    preview.currentTime = 0;
+    preview.play();
+    mediaRecorder.start();
+    btn.innerText = "⏹️ Arrêter (En cours...)";
+    btn.style.background = "#dc2626";
+    status.innerText = "🎙️ Lis la bande rythmo et parle maintenant...";
+  } catch (err) {
+    alert("Autorise l'accès au micro/caméra dans ton navigateur : " + err.message);
+  }
+}
 
 async function publishDub() {
-  const file = document.getElementById('dubFileInput').files[0];
-  if (!file) return alert("Choisis ton fichier !");
+  const inputFile = document.getElementById('dubFileInput').files[0];
+  const fileToUpload = recordedBlob || inputFile;
+  if (!fileToUpload) return alert("Enregistre ta voix en direct ou importe un fichier !");
+
   const btn = document.getElementById('publishBtn');
-  btn.innerText = "Envoi..."; btn.disabled = true;
-  const path = `${currentUser.id}/${Date.now()}_${file.name}`;
-  const { error: upErr } = await sb.storage.from('videos').upload(path, file);
-  if (upErr) { btn.disabled = false; return alert(upErr.message); }
+  btn.innerText = "Envoi en cours..."; btn.disabled = true;
+  const ext = recordedBlob ? 'webm' : inputFile.name.split('.').pop();
+  const path = `${currentUser.id}/${Date.now()}.${ext}`;
+
+  const { error: upErr } = await sb.storage.from('videos').upload(path, fileToUpload);
+  if (upErr) { btn.disabled = false; btn.innerText = "🚀 Publier sur DubVoice"; return alert(upErr.message); }
+
   const { data: { publicUrl } } = sb.storage.from('videos').getPublicUrl(path);
-  await sb.from('dubs').insert({ user_id: currentUser.id, template_id: selectedTemplate, parent_dub_id: parentDub, dub_mode: document.getElementById('dubModeSelect').value, video_url: publicUrl, caption: document.getElementById('dubCaption').value });
-  btn.disabled = false; btn.innerText = "🚀 Publier"; closeStudio(); showFeed();
+  await sb.from('dubs').insert({
+    user_id: currentUser.id,
+    template_id: selectedTemplate,
+    parent_dub_id: parentDub,
+    dub_mode: document.getElementById('dubModeSelect').value,
+    video_url: publicUrl,
+    caption: document.getElementById('dubCaption').value
+  });
+
+  btn.disabled = false; btn.innerText = "🚀 Publier sur DubVoice";
+  closeStudio(); showFeed();
 }
 
 async function likeDub(id) { if (!currentUser) return openAuth(); await sb.from('likes').upsert({ user_id: currentUser.id, dub_id: id }); alert("❤️ Liké !"); }
@@ -114,20 +182,4 @@ async function showProfile() {
   document.getElementById('appView').innerHTML = `<div class="card" style="text-align:center; margin-bottom:12px;"><h2 style="color:#22d3ee; font-size:16px;">@${currentProfile?.username}</h2><p style="font-size:12px; color:#94a3b8;">${(myDubs||[]).length} doublage(s)</p></div><div class="grid-2">${(myDubs||[]).map(d => `<video src="${d.video_url}" controls style="border-radius:10px; aspect-ratio:9/16;"></video>`).join('')}</div>`;
 }
 
-function showAdmin() {
-  document.getElementById('appView').innerHTML = `<div class="card"><h2 style="color:#c084fc; font-size:15px; margin-bottom:10px;">⚡ Ajouter une Bande Rythmo</h2><input id="tplTitle" type="text" placeholder="Titre de la scène" /><select id="tplCat"><option value="Homme">Homme</option><option value="Femme">Femme</option><option value="Duo">Duo</option></select><input id="tplFile" type="file" accept="video/mp4,video/*" /><button onclick="uploadTemplate()" class="btn-cyan" style="width:100%; background:#9333ea; color:#fff;">Envoyer</button></div>`;
-}
-
-async function uploadTemplate() {
-  const title = document.getElementById('tplTitle').value, category = document.getElementById('tplCat').value, file = document.getElementById('tplFile').files[0];
-  if (!title || !file) return alert("Titre et MP4 requis !");
-  const path = `templates/${Date.now()}_${file.name}`;
-  const { error } = await sb.storage.from('videos').upload(path, file);
-  if (error) return alert(error.message);
-  const { data: { publicUrl } } = sb.storage.from('videos').getPublicUrl(path);
-  await sb.from('rythmo_templates').insert({ title, category, video_url: publicUrl });
-  alert("✅ Bande rythmo ajoutée !"); showTemplates();
-}
-
-init();
-
+    
