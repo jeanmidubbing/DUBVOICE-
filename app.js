@@ -365,8 +365,65 @@ async function uploadProfileVideo(input) {
   }
 }
 
-function showAdmin() {
-  document.getElementById('appView').innerHTML = '<div class="card"><h2 style="color:#c084fc; font-size:15px; margin-bottom:10px;">⚡ Ajouter une Bande Rythmo</h2><input id="tplTitle" type="text" placeholder="Titre de la scène" /><select id="tplCat"><option value="Homme">Homme</option><option value="Femme">Femme</option><option value="Duo">Duo</option></select><input id="tplFile" type="file" accept="video/mp4,video/*" /><button onclick="uploadTemplate()" class="btn-cyan" style="width:100%; background:#9333ea; color:#fff;">Envoyer</button></div>';
+
+async function showAdmin() {
+  const view = document.getElementById('appView');
+  view.innerHTML = '<p style="text-align:center; color:#c084fc;">Chargement des statistiques...</p>';
+
+  // 1. Récupération des profils, doublages et likes
+  const { data: allProfiles } = await sb.from('profiles').select('id, username').order('created_at', { ascending: false });
+  const { count: totalDubs } = await sb.from('dubs').select('*', { count: 'exact', head: true });
+  const { data: recentLikes } = await sb.from('likes').select('user_id, dub_id').order('created_at', { ascending: false }).limit(15);
+
+  const userMap = Object.fromEntries((allProfiles || []).map(p => [p.id, p.username]));
+
+  // Récupérer les titres des vidéos likées
+  const likedDubIds = [...new Set((recentLikes || []).map(l => l.dub_id))];
+  let dubMap = {};
+  if (likedDubIds.length > 0) {
+    const { data: likedDubs } = await sb.from('dubs').select('id, caption').in('id', likedDubIds);
+    dubMap = Object.fromEntries((likedDubs || []).map(d => [d.id, d.caption || 'Sans titre']));
+  }
+
+  // 2. Affichage des compteurs
+  let html = '<div class="card" style="margin-bottom:12px;">';
+  html += '<h2 style="color:#c084fc; font-size:15px; margin-bottom:10px;">📊 Statistiques DubVoice</h2>';
+  html += '<div style="display:flex; justify-content:space-around; text-align:center;">';
+  html += '<div><div style="font-size:18px; font-weight:bold; color:#22d3ee;">' + (allProfiles || []).length + '</div><div style="font-size:11px; color:#94a3b8;">Membres</div></div>';
+  html += '<div><div style="font-size:18px; font-weight:bold; color:#22d3ee;">' + (totalDubs || 0) + '</div><div style="font-size:11px; color:#94a3b8;">Doublages</div></div>';
+  html += '<div><div style="font-size:18px; font-weight:bold; color:#ef4444;">' + (recentLikes || []).length + '</div><div style="font-size:11px; color:#94a3b8;">Derniers Likes</div></div>';
+  html += '</div></div>';
+
+  // 3. Liste des membres inscrits
+  html += '<div class="card" style="margin-bottom:12px;">';
+  html += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:6px;">👥 Profils créés (' + (allProfiles || []).length + ')</h3>';
+  html += '<div style="font-size:12px; color:#cbd5e1; max-height:100px; overflow-y:auto;">';
+  html += (allProfiles || []).map(p => '@' + (p.username || 'Membre')).join(', ') || 'Aucun membre';
+  html += '</div></div>';
+
+  // 4. Qui a liké quoi
+  html += '<div class="card" style="margin-bottom:12px;">';
+  html += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:8px;">❤️ Qui a liké récemment</h3>';
+  if (recentLikes && recentLikes.length > 0) {
+    recentLikes.forEach(l => {
+      const who = userMap[l.user_id] || 'Un membre';
+      const videoName = dubMap[l.dub_id] || 'un doublage';
+      html += '<div style="font-size:12px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.05);">';
+      html += '<b style="color:#22d3ee;">@' + who + '</b> a liké <i>"' + videoName + '"</i></div>';
+    });
+  } else {
+    html += '<p style="font-size:12px; color:#94a3b8;">Aucun like pour le moment.</p>';
+  }
+  html += '</div>';
+
+  // 5. Ton formulaire existant pour ajouter une Bande Rythmo
+  html += '<div class="card"><h2 style="color:#c084fc; font-size:15px; margin-bottom:10px;">⚡ Ajouter une Bande Rythmo</h2>';
+  html += '<input id="tplTitle" type="text" placeholder="Titre de la scène" />';
+  html += '<select id="tplCat"><option value="Homme">Homme</option><option value="Femme">Femme</option><option value="Duo">Duo</option></select>';
+  html += '<input id="tplFile" type="file" accept="video/mp4,video/*" />';
+  html += '<button onclick="uploadTemplate()" class="btn-cyan" style="width:100%; background:#9333ea; color:#fff;">Envoyer</button></div>';
+
+  view.innerHTML = html;
 }
 
 async function uploadTemplate() {
