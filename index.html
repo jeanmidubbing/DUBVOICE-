@@ -1,161 +1,138 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>DubVoice — Studio de Doublage SF</title>
-  <script src="https://jsdelivr.net"></script>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #05070d; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #090d1a; border-bottom: 1px solid rgba(0,240,255,0.2); position: sticky; top: 0; z-index: 40; }
-    .logo { font-size: 20px; font-weight: 900; letter-spacing: 3px; background: linear-gradient(90deg, #22d3ee, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .btn-cyan { background: #06b6d4; color: #000; font-weight: 700; border: none; padding: 8px 14px; border-radius: 99px; font-size: 12px; cursor: pointer; }
-    .btn-outline { background: rgba(6,182,212,0.1); color: #67e8f9; border: 1px solid rgba(6,182,212,0.3); padding: 6px 12px; border-radius: 99px; font-size: 12px; cursor: pointer; }
-    .filters { display: flex; justify-content: center; gap: 8px; padding: 8px; background: #070a14; border-bottom: 1px solid rgba(255,255,255,0.05); }
-    .filter-btn { background: rgba(255,255,255,0.07); color: #cbd5e1; border: none; padding: 5px 12px; border-radius: 99px; font-size: 12px; cursor: pointer; }
-    .filter-btn.active { background: #06b6d4; color: #000; font-weight: 700; }
-    main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 12px; max-width: 460px; width: 100%; margin: 0 auto; }
-    nav { display: flex; justify-content: space-around; padding: 10px 0; background: #090d1a; border-top: 1px solid rgba(0,240,255,0.2); position: sticky; bottom: 0; z-index: 40; }
-    nav button { background: none; border: none; color: #94a3b8; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
-    nav button.active { color: #22d3ee; }
-    .card { background: #0d1326; border: 1px solid rgba(0,240,255,0.25); border-radius: 16px; padding: 14px; box-shadow: 0 0 20px rgba(0,240,255,0.12); }
-    .video-box { position: relative; background: #000; border-radius: 18px; overflow: hidden; border: 1px solid rgba(0,240,255,0.3); height: calc(100vh - 155px); display: flex; align-items: center; justify-content: center; }
-    video { width: 100%; height: 100%; object-fit: contain; }
-    .overlay-info { position: absolute; bottom: 12px; left: 12px; right: 65px; background: rgba(0,0,0,0.75); padding: 10px; border-radius: 12px; }
-    .side-actions { position: absolute; bottom: 20px; right: 10px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
-    .side-actions button { background: none; border: none; color: #fff; font-size: 20px; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-    .side-actions span { font-size: 10px; color: #cbd5e1; }
-    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
-    .hidden { display: none !important; }
-    input, select { width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 10px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 13px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>DubVoice</title>
+<script src="https://jsdelivr.net"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #05070d; color: #e2e8f0; font-family: system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #090d1a; border-bottom: 1px solid rgba(0,240,255,0.2); position: sticky; top: 0; z-index: 40; }
+.logo { font-size: 20px; font-weight: 900; letter-spacing: 3px; color: #22d3ee; }
+.btn-cyan { background: #06b6d4; color: #000; font-weight: 700; border: none; padding: 8px 14px; border-radius: 99px; font-size: 12px; cursor: pointer; }
+.btn-outline { background: rgba(6,182,212,0.1); color: #67e8f9; border: 1px solid rgba(6,182,212,0.3); padding: 6px 12px; border-radius: 99px; font-size: 12px; cursor: pointer; }
+.filters { display: flex; justify-content: center; gap: 6px; padding: 8px; background: #070a14; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.filter-btn { background: rgba(255,255,255,0.07); color: #cbd5e1; border: none; padding: 5px 10px; border-radius: 99px; font-size: 11px; cursor: pointer; }
+.filter-btn.active { background: #06b6d4; color: #000; font-weight: 700; }
+main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 12px; max-width: 460px; width: 100%; margin: 0 auto; }
+nav { display: flex; justify-content: space-around; padding: 10px 0; background: #090d1a; border-top: 1px solid rgba(0,240,255,0.2); position: sticky; bottom: 0; z-index: 40; }
+nav button { background: none; border: none; color: #94a3b8; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+.card { background: #0d1326; border: 1px solid rgba(0,240,255,0.25); border-radius: 16px; padding: 14px; }
+.video-box { position: relative; background: #000; border-radius: 18px; overflow: hidden; border: 1px solid rgba(0,240,255,0.3); height: calc(100vh - 155px); display: flex; align-items: center; justify-content: center; }
+video { width: 100%; height: 100%; object-fit: contain; }
+.overlay-info { position: absolute; bottom: 12px; left: 12px; right: 65px; background: rgba(0,0,0,0.75); padding: 10px; border-radius: 12px; }
+.side-actions { position: absolute; bottom: 20px; right: 10px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.side-actions button { background: none; border: none; color: #fff; font-size: 20px; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+.side-actions span { font-size: 10px; color: #cbd5e1; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.hidden { display: none !important; }
+input, select { width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 10px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 13px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+</style>
 </head>
 <body>
-
-  <header>
-    <div class="logo">● DUBVOICE</div>
-    <button onclick="openAuth()" id="authBtn" class="btn-outline">Connexion</button>
-  </header>
-
-  <div class="filters">
-    <button onclick="setFilter('ALL', this)" class="filter-btn active">Pour Toi (Aléatoire)</button>
-    <button onclick="setFilter('Homme', this)" class="filter-btn">Homme</button>
-    <button onclick="setFilter('Femme', this)" class="filter-btn">Femme</button>
-    <button onclick="setFilter('Duo', this)" class="filter-btn">Duo</button>
-  </div>
-
-  <main id="appView">
-    <p style="text-align:center; color:#22d3ee; font-size:13px;">Chargement du flux...</p>
-  </main>
-
-  <nav>
-    <button onclick="showFeed()" class="active"><span>🎲</span>Aléatoire</button>
-    <button onclick="showTemplates()"><span>🎙️</span>Doubler</button>
-    <button onclick="showProfile()"><span>👤</span>Profil</button>
-    <button onclick="showAdmin()" id="adminNavBtn" class="hidden" style="color:#c084fc;"><span>⚡</span>Admin</button>
-  </nav>
-
-  <div id="authModal" class="modal hidden">
-    <div class="card" style="width:100%; max-width:360px;">
-      <h2 style="color:#22d3ee; margin-bottom:14px; font-size:17px;">Accès Terminal DubVoice</h2>
-      <input id="authUsername" type="text" placeholder="Pseudo (pour inscription)" />
-      <input id="authEmail" type="email" placeholder="Adresse Email" />
-      <input id="authPassword" type="password" placeholder="Mot de passe (6 car. min)" />
-      <div style="display:flex; gap:8px;">
-        <button onclick="handleLogin()" class="btn-cyan" style="flex:1;">Connexion</button>
-        <button onclick="handleSignup()" class="btn-cyan" style="flex:1; background:#9333ea; color:#fff;">Inscription</button>
-      </div>
-      <button onclick="closeAuth()" style="width:100%; margin-top:12px; background:none; border:none; color:#94a3b8; font-size:12px;">Fermer</button>
+<header>
+  <div class="logo">● DUBVOICE</div>
+  <button onclick="openAuth()" id="authBtn" class="btn-outline">Connexion</button>
+</header>
+<div class="filters">
+  <button onclick="setFilter('ALL', this)" class="filter-btn active">Pour Toi</button>
+  <button onclick="setFilter('Homme', this)" class="filter-btn">Homme</button>
+  <button onclick="setFilter('Femme', this)" class="filter-btn">Femme</button>
+  <button onclick="setFilter('Duo', this)" class="filter-btn">Duo</button>
+</div>
+<main id="appView"><p style="text-align:center; color:#22d3ee;">Chargement...</p></main>
+<nav>
+  <button onclick="showFeed()"><span>🎲</span>Aléatoire</button>
+  <button onclick="showTemplates()"><span>🎙️</span>Doubler</button>
+  <button onclick="showProfile()"><span>👤</span>Profil</button>
+  <button onclick="showAdmin()" id="adminNavBtn" class="hidden" style="color:#c084fc;"><span>⚡</span>Admin</button>
+</nav>
+<div id="authModal" class="modal hidden">
+  <div class="card" style="width:100%; max-width:350px;">
+    <h2 style="color:#22d3ee; margin-bottom:12px; font-size:16px;">Accès DubVoice</h2>
+    <input id="authUsername" type="text" placeholder="Pseudo (inscription)" />
+    <input id="authEmail" type="email" placeholder="Email" />
+    <input id="authPassword" type="password" placeholder="Mot de passe (6 car. min)" />
+    <div style="display:flex; gap:8px;">
+      <button onclick="handleLogin()" class="btn-cyan" style="flex:1;">Connexion</button>
+      <button onclick="handleSignup()" class="btn-cyan" style="flex:1; background:#9333ea; color:#fff;">Inscription</button>
     </div>
+    <button onclick="closeAuth()" style="width:100%; margin-top:10px; background:none; border:none; color:#94a3b8; font-size:12px;">Fermer</button>
   </div>
-
-  <div id="studioModal" class="modal hidden">
-    <div class="card" style="width:100%; max-width:400px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 id="studioTitle" style="color:#22d3ee; font-size:15px;">Studio de Doublage</h3>
-        <button onclick="closeStudio()" style="background:none; border:none; color:#fff; font-size:22px;">&times;</button>
-      </div>
-      <video id="studioPreview" controls playsinline style="max-height:220px; border-radius:10px; margin-bottom:10px;"></video>
-      <a id="downloadTemplateBtn" href="#" download target="_blank" style="display:block; text-align:center; padding:10px; background:rgba(255,255,255,0.1); color:#fff; text-decoration:none; border-radius:10px; font-size:12px; margin-bottom:12px;">
-        📥 Télécharger la vidéo (CapCut / InShot)
-      </a>
-      <select id="dubModeSelect">
-        <option value="voice_only">🎙️ Voix seule (sans caméra)</option>
-        <option value="split_horizontal">🌓 Duo Écran Splitté Horizontal</option>
-        <option value="overlay">🎭 Superposition sur la vidéo d'origine</option>
-        <option value="external_upload">📲 Vidéo montée ailleurs (CapCut / InShot)</option>
-      </select>
-      <input type="file" id="dubFileInput" accept="video/*,audio/*" capture="user" />
-      <input type="text" id="dubCaption" placeholder="Légende ou @tag..." />
-      <button onclick="publishDub()" id="publishBtn" class="btn-cyan" style="width:100%; padding:12px; font-size:14px;">🚀 Publier sur DubVoice</button>
+</div>
+<div id="studioModal" class="modal hidden">
+  <div class="card" style="width:100%; max-width:380px;">
+    <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+      <h3 id="studioTitle" style="color:#22d3ee; font-size:14px;">Studio</h3>
+      <button onclick="closeStudio()" style="background:none; border:none; color:#fff; font-size:20px;">&times;</button>
     </div>
+    <video id="studioPreview" controls playsinline style="max-height:200px; border-radius:10px; margin-bottom:8px;"></video>
+    <a id="downloadTemplateBtn" href="#" download target="_blank" style="display:block; text-align:center; padding:8px; background:rgba(255,255,255,0.1); color:#fff; text-decoration:none; border-radius:8px; font-size:12px; margin-bottom:10px;">📥 Télécharger (CapCut / InShot)</a>
+    <select id="dubModeSelect">
+      <option value="voice_only">🎙️ Voix seule</option>
+      <option value="split_horizontal">🌓 Duo Écran Splitté</option>
+      <option value="overlay">🎭 Superposition</option>
+      <option value="external_upload">📲 Vidéo montée ailleurs</option>
+    </select>
+    <input type="file" id="dubFileInput" accept="video/*,audio/*" capture="user" />
+    <input type="text" id="dubCaption" placeholder="Légende ou @tag..." />
+    <button onclick="publishDub()" id="publishBtn" class="btn-cyan" style="width:100%; padding:10px;">🚀 Publier</button>
   </div>
+</div>
+<script>
+const sb = window.supabase.createClient("https://supabase.co", "sb_publishable_OF2Bp_BZk1VfSP2kcGEfkQ_d4IIU4R6");
+let currentUser = null, currentProfile = null, currentFilter = 'ALL', selectedTemplate = null, parentDub = null;
 
-  <script>
-    const SUPABASE_URL = "https://supabase.co";
-    const SUPABASE_KEY = "sb_publishable_OF2Bp_BZk1VfSP2kcGEfkQ_d4IIU4R6";
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    let currentUser = null;
-    let currentProfile = null;
-    let currentFilter = 'ALL';
-    let selectedTemplate = null;
-    let parentDub = null;
-
-    async function init() {
-      try {
-        const { data: { user } } = await sb.auth.getUser();
-        if (user) {
-          currentUser = user;
-          const { data } = await sb.from('profiles').select('*').eq('id', user.id).single();
-          currentProfile = data;
-          document.getElementById('authBtn').innerText = '@' + (data?.username || 'Membre');
-          if (data?.is_admin) document.getElementById('adminNavBtn').classList.remove('hidden');
-        }
-      } catch (e) {}
-      showFeed();
+async function init() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (user) {
+    currentUser = user;
+    const { data } = await sb.from('profiles').select('*').eq('id', user.id).single();
+    currentProfile = data;
+    document.getElementById('authBtn').innerText = '@' + (data?.username || 'Membre');
+    if (data?.is_admin) document.getElementById('adminNavBtn').classList.remove('hidden');
+  }
+  showFeed();
+}
+function openAuth() { document.getElementById('authModal').classList.remove('hidden'); }
+function closeAuth() { document.getElementById('authModal').classList.add('hidden'); }
+async function handleSignup() {
+  const email = document.getElementById('authEmail').value;
+  const password = document.getElementById('authPassword').value;
+  const username = document.getElementById('authUsername').value || 'Doubleur_' + Math.floor(Math.random()*9999);
+  const { error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
+  if (error) return alert(error.message);
+  alert("Compte créé !"); location.reload();
+}
+async function handleLogin() {
+  const email = document.getElementById('authEmail').value;
+  const password = document.getElementById('authPassword').value;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return alert(error.message);
+  location.reload();
+}
+function setFilter(cat, btn) {
+  currentFilter = cat;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  showFeed();
+}
+async function showFeed() {
+  const view = document.getElementById('appView');
+  const { data: dubs } = await sb.rpc('get_random_dubs', { limit_count: 15 });
+  if (!dubs || dubs.length === 0) {
+    view.innerHTML = `<div class="card" style="text-align:center;"><p style="color:#94a3b8; margin-bottom:12px; font-size:13px;">Aucun doublage publié pour l'instant.</p><button onclick="showTemplates()" class="btn-cyan">🎙️ Choisir une bande rythmo</button></div>`;
+    return;
+  }
+  const dub = dubs[0];
+  const { data: author } = await sb.from('profiles').select('username').eq('id', dub.user_id).single();
+  let parentTag = '';
+  if (dub.parent_dub_id) {
+    const { data: pDub } = await sb.from('dubs').select('user_id').eq('id', dub.parent_dub_id).single();
+    if (pDub) {
+      const { data: pAuthor } = await sb.from('profiles').select('username').eq('id', pDub.user_id).single();
+      if (pAuthor) parentTag = `<div style="color:#c084fc; font-size:11px;">🤝 Duo avec @${pAuthor.username}</div>`;
     }
-
-    function openAuth() { document.getElementById('authModal').classList.remove('hidden'); }
-    function closeAuth() { document.getElementById('authModal').classList.add('hidden'); }
-
-    async function handleSignup() {
-      const email = document.getElementById('authEmail').value;
-      const password = document.getElementById('authPassword').value;
-      const username = document.getElementById('authUsername').value || 'Doubleur_' + Math.floor(Math.random()*9999);
-      const { error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
-      if (error) return alert("Erreur : " + error.message);
-      alert("Compte créé !");
-      location.reload();
-    }
-
-    async function handleLogin() {
-      const email = document.getElementById('authEmail').value;
-      const password = document.getElementById('authPassword').value;
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) return alert("Erreur : " + error.message);
-      location.reload();
-    }
-
-    function setFilter(cat, btn) {
-      currentFilter = cat;
-      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      showFeed();
-    }
-
-    async function showFeed() {
-      const view = document.getElementById('appView');
-      const { data: dubs } = await sb.rpc('get_random_dubs', { limit_count: 15 });
-
-      if (!dubs || dubs.length === 0) {
-        view.innerHTML = `<div class="card" style="text-align:center;"><p style="color:#94a3b8; margin-bottom:14px; font-size:13px;">Aucun doublage publié pour l'instant.</p><button onclick="showTemplates()" class="btn-cyan">🎙️ Choisir une bande rythmo</button></div>`;
-        return;
-      }
-
-      const dub = dubs[0];
-      const { data: author } = await sb.from('profiles').select('username').eq('id', dub.user_id).single();
-      let parentTag = '';
-    
+  }
