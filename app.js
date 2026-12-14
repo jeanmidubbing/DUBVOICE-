@@ -247,6 +247,48 @@ async function viewPublicProfile(userId, username) {
     </div>
   `;
 }
+let activeCommentDubId = null;
+
+async function commentDub(dubId) {
+  activeCommentDubId = dubId;
+  document.getElementById('commentsModal').classList.remove('hidden');
+  const list = document.getElementById('commentsList');
+  list.innerHTML = '<p style="text-align:center; color:#94a3b8; font-size:12px;">Chargement des avis...</p>';
+
+  const { data: comments } = await sb
+    .from('comments')
+    .select('id, content, created_at, profiles(username)')
+    .eq('dub_id', dubId)
+    .order('created_at', { ascending: true });
+
+  list.innerHTML = (comments || []).map(c => `
+    <div style="background:rgba(255,255,255,0.05); padding:8px 10px; border-radius:10px;">
+      <div style="color:#22d3ee; font-weight:bold; font-size:11px; margin-bottom:2px;">@${c.profiles?.username || 'Membre'}</div>
+      <div style="font-size:12px; color:#e2e8f0;">${c.content}</div>
+    </div>
+  `).join('') || '<p style="text-align:center; color:#94a3b8; font-size:12px;">Aucun commentaire pour l\'instant. Sois le premier !</p>';
+}
+
+function closeComments() {
+  document.getElementById('commentsModal').classList.add('hidden');
+  activeCommentDubId = null;
+}
+
+async function submitComment() {
+  if (!currentUser) return openAuth();
+  const input = document.getElementById('newCommentInput');
+  const txt = input.value.trim();
+  if (!txt || !activeCommentDubId) return;
+
+  input.value = '';
+  const { error } = await sb.from('comments').insert({
+    user_id: currentUser.id,
+    dub_id: activeCommentDubId,
+    content: txt
+  });
+  if (error) return alert(error.message);
+  commentDub(activeCommentDubId);
+}
 
 init();
 
