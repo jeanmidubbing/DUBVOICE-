@@ -49,43 +49,83 @@ function setFilter(cat, btn) {
 
 async function showFeed() {
   const view = document.getElementById('appView');
-  view.innerHTML = '<p style="text-align:center; color:#22d3ee; padding-top:30vh; font-size:13px;">Chargement des doublages...</p>';
+  view.innerHTML = '<p style="text-align:center; color:#22d3ee; padding-top:30vh; font-size:13px;">Chargement du flux...</p>';
 
-  const { data: dubs, error } = await sb.rpc('get_random_dubs', { limit_count: 15 });
-  if (error) {
-    view.innerHTML = '<div class="card" style="color:#f87171; font-size:12px;">Erreur : ' + error.message + '</div>';
+  // 1. Récupérer TOUS les doublages de TOUS les utilisateurs + les likes
+  const { data: dubs } = await sb.from('dubs').select('*').limit(40);
+  const { data: allLikes } = await sb.from('likes').select('dub_id');
+
+  // 2. Récupérer les Bandes Rythmo (Homme, Femme, Duo) selon le filtre choisi
+  let tplQuery = sb.from('rythmo_templates').select('*');
+  if (currentFilter !== 'ALL') tplQuery = tplQuery.eq('category', currentFilter);
+  const { data: templates } = await tplQuery;
+
+  // 3. Fusionner les deux listes en un seul tableau mixte
+  let feedItems = [];
+  (dubs || []).forEach(d => feedItems.push({ ...d, itemType: 'dub' }));
+  (templates || []).forEach(t => feedItems.push({ ...t, itemType: 'template' }));
+
+  if (feedItems.length === 0) {
+    view.innerHTML = '<div class="card" style="text-align:center;"><p style="color:#94a3b8; margin-bottom:12px; font-size:13px;">Aucune vidéo disponible.</p><button onclick="showTemplates()" class="btn-cyan">🎙️ Choisir une bande rythmo</button></div>';
     return;
   }
-  if (!dubs || dubs.length === 0) {
-    view.innerHTML = '<div class="card" style="text-align:center;"><p style="color:#94a3b8; margin-bottom:12px; font-size:13px;">Aucun doublage publié pour l\'instant.</p><button onclick="showTemplates()" class="btn-cyan">🎙️ Choisir une bande rythmo</button></div>';
-    return;
+
+  // 4. Mélange aléatoire (algorithme de Fisher-Yates)
+  for (let i = feedItems.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [feedItems[i], feedItems[j]] = [feedItems[j], feedItems[i]];
   }
 
-  const allUserIds = [...new Set(dubs.map(d => d.user_id))];
-  const { data: profiles } = await sb.from('profiles').select('id, username').in('id', allUserIds);
-  const userMap = Object.fromEntries((profiles || []).map(p => [p.id, p.username]));
+  // 5. Récupérer les pseudos des créateurs
+  const userIds = [...new Set((dubs || []).map(d => d.user_id))];
+  let userMap = {};
+  if (userIds.length > 0) {
+    const { data: profiles } = await sb.from('profiles').select('id, username').in('id', userIds);
+    userMap = Object.fromEntries((profiles || []).map(p => [p.id, p.username]));
+  }
 
+  // 6. Construire le défilement vertical
   let html = '<div id="randomScrollFeed" style="height: calc(100vh - 140px); overflow-y: scroll; scroll-snap-type: y mandatory; border-radius: 14px; background: #000;">';
 
-  dubs.forEach(dub => {
-    const username = userMap[dub.user_id] || 'Anonyme';
-    const safeName = username.replace(/'/g, "\\'");
+  feedItems.forEach(item => {
     html += '<div class="video-box" style="height: 100%; width: 100%; scroll-snap-align: start; scroll-snap-stop: always; position: relative; margin-bottom: 0;">';
-    html += '<video src="' + dub.video_url + '" loop playsinline onclick="this.paused ? this.play() : this.pause()" style="width:100%; height:100%; object-fit:cover;"></video>';
-    html += '<div class="overlay-info">';
-    html += '<div onclick="viewPublicProfile(\'' + dub.user_id + '\', \'' + safeName + '\')" style="color:#22d3ee; font-weight:700; font-size:13px; cursor:pointer;">@' + username + '</div>';
-    if (dub.parent_dub_id) {
-      html += '<div style="color:#c084fc; font-size:11px; margin-top:2px;">🤝 En Duo</div>';
+    html += '<video src="' + item.video_url + '" loop playsinline onclick="this.paused ? this.play() : this.pause()" style="width:100%; height:100%; object-fit:cover;"></video>';
+
+    if (item.itemType === 'dub') {
+      // --- CAS A : DOUBLAGE D'UN UTILISATEUR ---
+      const username = userMap[item.user_id] || 'Anonyme';
+      const safeName = username.replace(/'/g, "\\'");
+      const nbLikes = (allLikes || []).filter(l => l.dub_id === item.id).length;
+
+      html += '<div class="overlay-info">';
+      html += '<div onclick="viewPublicProfile(\'' + item.user_id + '\', \'' + safeName + '\')" style="color:#22d3ee; font-weight:700; font-size:13px; cursor:pointer;">@' + username + '</div>';
+      if (item.parent_dub_id) html += '<div style="color:#c084fc; font-size:11px; margin-top:2px;">🤝 En Duo</div>';
+      html += '<div style="font-size:12px; margin-top:4px;">' + (item.caption || '') + '</div>';
+      html += '</div>';
+
+      html += '<div class="side-actions">';
+      html += '<button onclick="toggleLike(\'' + item.id + '\', this)">❤️<span>' + nbLikes + '</span></button>';
+      html += '<button onclick="commentDub(\'' + item.id + '\')">💬<span>Avis</span></button>';
+      html += '<button onclick="openStudio(null,\'Faire un Duo\',\'' + item.video_url + '\',\'' + item.id + '\')">🎭<span>Duo</span></button>';
+      html += '<button onclick="shareDub(\'' + item.video_url + '\')">🔗<span>Partager</span></button>';
+      html += '<button onclick="showFeed()" title="Re-mélanger" style="background:#06b6d4; color:#000; border-radius:50%; width:36px; height:36px; font-size:16px;">🎲</button>';
+      html += '</div>';
+    } else {
+      // --- CAS B : BANDE RYTHMO À DOUBLER (Homme / Femme / Duo) ---
+      const safeTitle = (item.title || 'Scène').replace(/'/g, "\\'");
+      html += '<div class="overlay-info">';
+      html += '<div style="color:#c084fc; font-weight:700; font-size:12px;">🎬 Bande Rythmo • ' + (item.category || '') + '</div>';
+      html += '<div style="font-size:13px; font-weight:bold; margin-top:4px;">' + (item.title || '') + '</div>';
+      html += '</div>';
+
+      html += '<div class="side-actions">';
+      html += '<button onclick="openStudio(\'' + item.id + '\',\'' + safeTitle + '\',\'' + item.video_url + '\',null)" style="background:#06b6d4; color:#000; border-radius:12px; padding:6px 8px; font-size:16px;">🎙️<span style="color:#000; font-weight:bold;">Doubler</span></button>';
+      html += '<button onclick="shareDub(\'' + item.video_url + '\')">🔗<span>Partager</span></button>';
+      html += '<button onclick="showFeed()" title="Re-mélanger" style="background:#06b6d4; color:#000; border-radius:50%; width:36px; height:36px; font-size:16px;">🎲</button>';
+      html += '</div>';
     }
-    html += '<div style="font-size:12px; margin-top:4px;">' + (dub.caption || '') + '</div>';
+
     html += '</div>';
-    html += '<div class="side-actions">';
-    html += '<button onclick="toggleLike(\'' + dub.id + '\', this)">❤️<span>' + (dub.likes_count || 0) + '</span></button>';
-    html += '<button onclick="commentDub(\'' + dub.id + '\')">💬<span>Avis</span></button>';
-    html += '<button onclick="openStudio(null,\'Faire un Duo\',\'' + dub.video_url + '\',\'' + dub.id + '\')">🎭<span>Duo</span></button>';
-    html += '<button onclick="shareDub(\'' + dub.video_url + '\')">🔗<span>Partager</span></button>';
-    html += '<button onclick="showFeed()" title="Re-mélanger" style="background:#06b6d4; color:#000; border-radius:50%; width:36px; height:36px; font-size:16px;">🎲</button>';
-    html += '</div></div>';
   });
 
   html += '</div>';
@@ -93,12 +133,8 @@ async function showFeed() {
 
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.play().catch(() => {});
-      } else {
-        entry.target.pause();
-        entry.target.currentTime = 0;
-      }
+      if (entry.isIntersecting) entry.target.play().catch(() => {});
+      else { entry.target.pause(); entry.target.currentTime = 0; }
     });
   }, { threshold: 0.6 });
 
