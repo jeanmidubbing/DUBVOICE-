@@ -51,16 +51,13 @@ async function showFeed() {
   const view = document.getElementById('appView');
   view.innerHTML = '<p style="text-align:center; color:#22d3ee; padding-top:30vh; font-size:13px;">Chargement du flux...</p>';
 
-  // 1. Récupérer TOUS les doublages de TOUS les utilisateurs + les likes
   const { data: dubs } = await sb.from('dubs').select('*').limit(40);
   const { data: allLikes } = await sb.from('likes').select('dub_id');
 
-  // 2. Récupérer les Bandes Rythmo (Homme, Femme, Duo) selon le filtre choisi
   let tplQuery = sb.from('rythmo_templates').select('*');
   if (currentFilter !== 'ALL') tplQuery = tplQuery.eq('category', currentFilter);
   const { data: templates } = await tplQuery;
 
-  // 3. Fusionner les deux listes en un seul tableau mixte
   let feedItems = [];
   (dubs || []).forEach(d => feedItems.push({ ...d, itemType: 'dub' }));
   (templates || []).forEach(t => feedItems.push({ ...t, itemType: 'template' }));
@@ -70,13 +67,11 @@ async function showFeed() {
     return;
   }
 
-  // 4. Mélange aléatoire (algorithme de Fisher-Yates)
   for (let i = feedItems.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [feedItems[i], feedItems[j]] = [feedItems[j], feedItems[i]];
   }
 
-  // 5. Récupérer les pseudos des créateurs
   const userIds = [...new Set((dubs || []).map(d => d.user_id))];
   let userMap = {};
   if (userIds.length > 0) {
@@ -84,7 +79,6 @@ async function showFeed() {
     userMap = Object.fromEntries((profiles || []).map(p => [p.id, p.username]));
   }
 
-  // 6. Construire le défilement vertical
   let html = '<div id="randomScrollFeed" style="height: calc(100vh - 140px); overflow-y: scroll; scroll-snap-type: y mandatory; border-radius: 14px; background: #000;">';
 
   feedItems.forEach(item => {
@@ -92,7 +86,6 @@ async function showFeed() {
     html += '<video src="' + item.video_url + '" loop playsinline onclick="this.paused ? this.play() : this.pause()" style="width:100%; height:100%; object-fit:cover;"></video>';
 
     if (item.itemType === 'dub') {
-      // --- CAS A : DOUBLAGE D'UN UTILISATEUR ---
       const username = userMap[item.user_id] || 'Anonyme';
       const safeName = username.replace(/'/g, "\\'");
       const nbLikes = (allLikes || []).filter(l => l.dub_id === item.id).length;
@@ -111,7 +104,6 @@ async function showFeed() {
       html += '<button onclick="showFeed()" title="Re-mélanger" style="background:#06b6d4; color:#000; border-radius:50%; width:36px; height:36px; font-size:16px;">🎲</button>';
       html += '</div>';
     } else {
-      // --- CAS B : BANDE RYTHMO À DOUBLER (Homme / Femme / Duo) ---
       const safeTitle = (item.title || 'Scène').replace(/'/g, "\\'");
       html += '<div class="overlay-info">';
       html += '<div style="color:#c084fc; font-weight:700; font-size:12px;">🎬 Bande Rythmo • ' + (item.category || '') + '</div>';
@@ -140,7 +132,6 @@ async function showFeed() {
 
   document.querySelectorAll('#randomScrollFeed video').forEach(v => observer.observe(v));
 }
-
 async function showTemplates() {
   const view = document.getElementById('appView');
   let query = sb.from('rythmo_templates').select('*').order('created_at', { ascending: false });
@@ -162,6 +153,7 @@ async function showTemplates() {
   html += '</div>';
   view.innerHTML = html;
 }
+
 function openStudio(tid, title, url, pid) {
   if (!currentUser) return openAuth();
   selectedTemplate = tid; parentDub = pid; recordedBlob = null;
@@ -189,67 +181,6 @@ function stopStream() {
   if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
 }
 
-
-let renderAnimId = null;
-
-async function toggleRecording() {
-  const btn = document.getElementById('recordBtn');
-  const preview = document.getElementById('studioPreview');
-  const cam = document.getElementById('liveCamPreview');
-  const mode = document.getElementById('dubModeSelect').value;
-
-  if (mediaRecorder && mediaRecorder.state === "recording") {
-    mediaRecorder.stop();
-    preview.pause();
-    if (renderAnimId) cancelAnimationFrame(renderAnimId);
-    stopStream();
-    btn.innerText = "🔄 Refaire la prise";
-    btn.style.background = "#f59e0b";
-    return;
-  }
-
-  try {
-    document.getElementById('recordedAudioPlayer').pause();
-    const needVideo = (mode === 'split_horizontal' || mode === 'overlay');
-    
-    // 1. Capture micro (+ caméra si mode overlay ou split)
-    activeStream = await navigator.mediaDevices.getUserMedia({ 
-      audio: true, 
-      video: needVideo ? { facingMode: "user" } : false 
-    });
-
-    if (needVideo) { 
-      cam.srcObject = activeStream; 
-      cam.muted = true; // Évite l'écho
-      cam.play();
-      cam.classList.remove('hidden'); 
-    } else { 
-      cam.classList.add('hidden'); 
-    }
-
-    // 2. Créer le canevas pour fusionner Vidéo d'origine + Caméra en superposition
-    const canvas = document.createElement('canvas');
-    canvas.width = preview.videoWidth || 720;
-    canvas.height = preview.videoHeight || 1280;
-    const ctx = canvas.getContext('2d');
-
-    function drawFrame() {
-      if (mode === 'split_horizontal' && needVideo) {
-        // Écran divisé haut/bas
-        ctx.drawImage(preview, 0, 0, canvas.width, canvas.height / 2);
-        ctx.drawImage(cam, 0, canvas.height / 2, canvas.width, canvas.height / 2);
-      } else {
-        // Vidéo d'origine en plein écran
-        ctx.drawImage(preview, 0, 0, canvas.width, canvas.height);
-        // Superposition de la caméra en bas à droite (30% de la largeur)
-        if (needVideo && cam.readyState >= 2) {
-          const w = canvas.width * 0.30;
-          const h = (cam.videoHeight / cam.videoWidth) * w || w * 1.33;
-          ctx.drawImage(cam, canvas.width - w - 20, canvas.height - h - 20, w, h);
-        }
-      }
-      renderAnimId = requestAnimationFrame(drawFrame);
-    }
 let renderAnimId = null;
 let audioCtx = null;
 
@@ -273,7 +204,6 @@ async function toggleRecording() {
     document.getElementById('recordedAudioPlayer').pause();
     const needVideo = (mode === 'split_horizontal' || mode === 'overlay');
     
-    // 1. Capture micro (+ caméra si mode overlay ou split)
     activeStream = await navigator.mediaDevices.getUserMedia({ 
       audio: true, 
       video: needVideo ? { facingMode: "user" } : false 
@@ -288,28 +218,22 @@ async function toggleRecording() {
       cam.classList.add('hidden'); 
     }
 
-    // 2. Mixage Audio : Son d'origine + Voix du micro
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') await audioCtx.resume();
     
     const dest = audioCtx.createMediaStreamDestination();
-    
-    // Piste 1 : Voix du micro
     const micSource = audioCtx.createMediaStreamSource(activeStream);
     micSource.connect(dest);
 
-    // Piste 2 : Son de la vidéo d'origine
     const videoStream = preview.captureStream ? preview.captureStream() : preview.mozCaptureStream();
     if (videoStream && videoStream.getAudioTracks().length > 0) {
       const videoAudioSource = audioCtx.createMediaStreamSource(videoStream);
       const videoGain = audioCtx.createGain();
-      // Utilise le volume réglé par l'utilisateur (50% par défaut)
       videoGain.gain.value = preview.volume; 
       videoAudioSource.connect(videoGain);
       videoGain.connect(dest);
     }
 
-    // 3. Canevas pour fusionner Vidéo d'origine + Caméra en superposition
     const canvas = document.createElement('canvas');
     canvas.width = preview.videoWidth || 720;
     canvas.height = preview.videoHeight || 1280;
@@ -330,7 +254,6 @@ async function toggleRecording() {
       renderAnimId = requestAnimationFrame(drawFrame);
     }
 
-    // 4. Combiner l'image du canevas + le mixage audio complet
     const canvasStream = canvas.captureStream(30);
     const combinedStream = new MediaStream([
       ...canvasStream.getVideoTracks(),
@@ -360,7 +283,6 @@ async function toggleRecording() {
     alert("Erreur studio : " + err.message);
   }
 }
-
 
 function updateVolumes() {
   const bgVol = parseFloat(document.getElementById('bgVolSlider').value);
@@ -407,7 +329,6 @@ async function publishDub() {
   btn.disabled = false; btn.innerText = "🚀 Publier";
   closeStudio(); showFeed();
 }
-
 async function toggleLike(dubId, btn) {
   if (!currentUser) return openAuth();
 
@@ -447,9 +368,8 @@ async function toggleLike(dubId, btn) {
   }
 }
 
-
-
 function shareDub(url) { navigator.clipboard.writeText(url); alert("🔗 Lien copié !"); }
+
 async function showProfile() {
   if (!currentUser) return openAuth();
 
@@ -541,21 +461,16 @@ async function uploadProfileVideo(input) {
     btn.disabled = false; btn.innerText = "📲 Importer une vidéo depuis mon téléphone";
   }
 }
-
-
 async function showAdmin() {
   const view = document.getElementById('appView');
   view.innerHTML = '<p style="text-align:center; color:#c084fc;">Chargement des statistiques...</p>';
 
-  // 1. Récupération des profils, doublages et likes
-  
   const { data: allProfiles } = await sb.from('profiles').select('id, username');
   const { count: totalDubs } = await sb.from('dubs').select('*', { count: 'exact', head: true });
   const { data: recentLikes } = await sb.from('likes').select('user_id, dub_id');
 
   const userMap = Object.fromEntries((allProfiles || []).map(p => [p.id, p.username]));
 
-  // Récupérer les titres des vidéos likées
   const likedDubIds = [...new Set((recentLikes || []).map(l => l.dub_id))];
   let dubMap = {};
   if (likedDubIds.length > 0) {
@@ -563,7 +478,6 @@ async function showAdmin() {
     dubMap = Object.fromEntries((likedDubs || []).map(d => [d.id, d.caption || 'Sans titre']));
   }
 
-  // 2. Affichage des compteurs
   let html = '<div class="card" style="margin-bottom:12px;">';
   html += '<h2 style="color:#c084fc; font-size:15px; margin-bottom:10px;">📊 Statistiques DubVoice</h2>';
   html += '<div style="display:flex; justify-content:space-around; text-align:center;">';
@@ -572,14 +486,12 @@ async function showAdmin() {
   html += '<div><div style="font-size:18px; font-weight:bold; color:#ef4444;">' + (recentLikes || []).length + '</div><div style="font-size:11px; color:#94a3b8;">Derniers Likes</div></div>';
   html += '</div></div>';
 
-  // 3. Liste des membres inscrits
   html += '<div class="card" style="margin-bottom:12px;">';
   html += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:6px;">👥 Profils créés (' + (allProfiles || []).length + ')</h3>';
   html += '<div style="font-size:12px; color:#cbd5e1; max-height:100px; overflow-y:auto;">';
   html += (allProfiles || []).map(p => '@' + (p.username || 'Membre')).join(', ') || 'Aucun membre';
   html += '</div></div>';
 
-  // 4. Qui a liké quoi
   html += '<div class="card" style="margin-bottom:12px;">';
   html += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:8px;">❤️ Qui a liké récemment</h3>';
   if (recentLikes && recentLikes.length > 0) {
@@ -594,7 +506,6 @@ async function showAdmin() {
   }
   html += '</div>';
 
-  // 5. Ton formulaire existant pour ajouter une Bande Rythmo
   html += '<div class="card"><h2 style="color:#c084fc; font-size:15px; margin-bottom:10px;">⚡ Ajouter une Bande Rythmo</h2>';
   html += '<input id="tplTitle" type="text" placeholder="Titre de la scène" />';
   html += '<select id="tplCat"><option value="Homme">Homme</option><option value="Femme">Femme</option><option value="Duo">Duo</option></select>';
@@ -614,6 +525,7 @@ async function uploadTemplate() {
   await sb.from('rythmo_templates').insert({ title, category, video_url: publicUrl });
   alert("✅ Bande rythmo ajoutée !"); showTemplates();
 }
+
 function showSearch() {
   document.getElementById('appView').innerHTML = '<div class="card" style="margin-bottom:12px;"><h2 style="color:#22d3ee; font-size:15px; margin-bottom:10px;">🔍 Rechercher un doubleur</h2><div style="display:flex; gap:6px;"><input id="searchInput" type="text" placeholder="Tape un pseudo (ex: Jeanmi)..." oninput="searchUsers()" style="margin-bottom:0;" /></div></div><div id="searchResults"></div>';
 }
@@ -667,57 +579,54 @@ async function viewPublicProfile(userId, username) {
       html += '</div></div>';
     });
   } else {
-    html += '<p style="color:#94a3b8; font-size:12px; grid-column:span 2; text-align:center;">Ce doubleur n\'a pas encore publié de vidéo.</p>';
+    html += '<p style="color:#94a3b8; font-size:12px; grid-column:span 2; text-align:center;">Aucun doublage publié.</p>';
   }
-
   html += '</div>';
   view.innerHTML = html;
 }
 
 async function commentDub(dubId) {
   activeCommentDubId = dubId;
-  document.getElementById('commentsModal').classList.remove('hidden');
-  const list = document.getElementById('commentsList');
-  list.innerHTML = '<p style="text-align:center; color:#94a3b8; font-size:12px;">Chargement des avis...</p>';
+  const modal = document.getElementById('commentModal');
+  const list = document.getElementById('commentList');
+  if (modal) modal.classList.remove('hidden');
+  if (list) list.innerHTML = '<p style="color:#94a3b8; font-size:12px;">Chargement...</p>';
 
-  const { data: comments } = await sb
-    .from('comments')
-    .select('id, content, created_at, profiles(username)')
-    .eq('dub_id', dubId)
-    .order('created_at', { ascending: true });
-
-  if (!comments || comments.length === 0) {
-    list.innerHTML = '<p style="text-align:center; color:#94a3b8; font-size:12px;">Aucun commentaire pour l\'instant. Sois le premier !</p>';
-    return;
+  const { data: comments } = await sb.from('comments').select('*').eq('dub_id', dubId).order('created_at', { ascending: true });
+  const userIds = [...new Set((comments || []).map(c => c.user_id))];
+  let userMap = {};
+  if (userIds.length > 0) {
+    const { data: profiles } = await sb.from('profiles').select('id, username').in('id', userIds);
+    userMap = Object.fromEntries((profiles || []).map(p => [p.id, p.username]));
   }
 
-  let html = '';
-  comments.forEach(c => {
-    html += '<div style="background:rgba(255,255,255,0.05); padding:8px 10px; border-radius:10px; margin-bottom:6px;">';
-    html += '<div style="color:#22d3ee; font-weight:bold; font-size:11px; margin-bottom:2px;">@' + (c.profiles?.username || 'Membre') + '</div>';
-    html += '<div style="font-size:12px; color:#e2e8f0;">' + c.content + '</div></div>';
-  });
-  list.innerHTML = html;
+  if (list) {
+    if (!comments || comments.length === 0) {
+      list.innerHTML = '<p style="color:#94a3b8; font-size:12px;">Aucun commentaire pour le moment.</p>';
+    } else {
+      list.innerHTML = comments.map(c => '<div style="font-size:12px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:4px;"><b style="color:#22d3ee;">@' + (userMap[c.user_id] || 'Membre') + '</b> : ' + c.content + '</div>').join('');
+    }
+  }
 }
 
-function closeComments() {
-  document.getElementById('commentsModal').classList.add('hidden');
-  activeCommentDubId = null;
+function closeCommentModal() {
+  const modal = document.getElementById('commentModal');
+  if (modal) modal.classList.add('hidden');
 }
 
 async function submitComment() {
   if (!currentUser) return openAuth();
-  const input = document.getElementById('newCommentInput');
-  const txt = input.value.trim();
-  if (!txt || !activeCommentDubId) return;
+  const input = document.getElementById('commentInput');
+  const content = input ? input.value.trim() : '';
+  if (!content || !activeCommentDubId) return;
 
-  input.value = '';
   const { error } = await sb.from('comments').insert({
     user_id: currentUser.id,
     dub_id: activeCommentDubId,
-    content: txt
+    content: content
   });
   if (error) return alert(error.message);
+  input.value = '';
   commentDub(activeCommentDubId);
 }
 
