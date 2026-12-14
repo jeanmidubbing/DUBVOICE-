@@ -189,8 +189,63 @@ function shareDub(url) { navigator.clipboard.writeText(url); alert("🔗 Lien co
 
 async function showProfile() {
   if (!currentUser) return openAuth();
-   const { data: myDubs } = await sb.from('dubs').select('*').eq('user_id', currentUser.id);
-  document.getElementById('appView').innerHTML = `<div class="card" style="text-align:center; margin-bottom:12px;"><h2 style="color:#22d3ee; font-size:16px;">@${currentProfile?.username}</h2><p style="font-size:12px; color:#94a3b8;">${(myDubs||[]).length} doublage(s)</p></div><div class="grid-2">${(myDubs||[]).map(d => `<video src="${d.video_url}" controls style="border-radius:10px; aspect-ratio:9/16;"></video>`).join('')}</div>`;
+  const { data: myDubs } = await sb.from('dubs').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false });
+  document.getElementById('appView').innerHTML = `
+    <div class="card" style="text-align:center; margin-bottom:12px;">
+      <h2 style="color:#22d3ee; font-size:16px;">@${currentProfile?.username}</h2>
+      <p style="font-size:12px; color:#94a3b8; margin-bottom:10px;">${(myDubs||[]).length} doublage(s)</p>
+      <input type="file" id="profileVideoInput" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="uploadProfileVideo(this)" />
+      <button id="profileUploadBtn" onclick="document.getElementById('profileVideoInput').click()" class="btn-cyan" style="width:100%;">
+        📲 Importer une vidéo depuis mon téléphone
+      </button>
+    </div>
+    <div class="grid-2">
+      ${(myDubs||[]).map(d => `<video src="${d.video_url}" controls playsinline style="border-radius:10px; aspect-ratio:9/16; background:#000;"></video>`).join('')}
+    </div>
+  `;
+}
+
+async function uploadProfileVideo(input) {
+  const file = input.files[0];
+  if (!file || !currentUser) return;
+
+  if (file.size > 50 * 1024 * 1024) {
+    alert("❌ La vidéo est trop lourde (50 Mo maximum).");
+    input.value = "";
+    return;
+  }
+
+  const caption = prompt("Ajoute une légende ou un titre à ta vidéo :") || "";
+  const btn = document.getElementById('profileUploadBtn');
+  btn.disabled = true;
+  btn.innerText = "⏳ Envoi en cours...";
+
+  try {
+    const ext = file.name.split('.').pop();
+    const path = `${currentUser.id}/${Date.now()}.${ext}`;
+
+    const { error: upErr } = await sb.storage.from('videos').upload(path, file);
+    if (upErr) throw upErr;
+
+    const { data: { publicUrl } } = sb.storage.from('videos').getPublicUrl(path);
+
+    const { error: dbErr } = await sb.from('dubs').insert({
+      user_id: currentUser.id,
+      dub_mode: 'external_upload',
+      video_url: publicUrl,
+      caption: caption
+    });
+    if (dbErr) throw dbErr;
+
+    alert("✅ Vidéo publiée sur ton profil !");
+    showProfile();
+  } catch (err) {
+    alert("❌ Erreur : " + err.message);
+    btn.disabled = false;
+    btn.innerText = "📲 Importer une vidéo depuis mon téléphone";
+  }
+}
+
 }
 
 function showAdmin() {
