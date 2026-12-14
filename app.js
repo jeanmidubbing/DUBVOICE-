@@ -231,14 +231,28 @@ async function toggleLike(dubId, btn) {
 
 function shareDub(url) { navigator.clipboard.writeText(url); alert("🔗 Lien copié !"); }
 
-async function showProfile() {
+ async function showProfile() {
   if (!currentUser) return openAuth();
   
-  const { data: myDubs } = await sb
+  const { data: myDubs, error } = await sb
     .from('dubs')
-    .select('*, likes(count), comments(count)')
+    .select('*')
     .eq('user_id', currentUser.id)
     .order('created_at', { ascending: false });
+
+  if (error) {
+    document.getElementById('appView').innerHTML = `<div class="card" style="color:#f87171;">Erreur : ${error.message}</div>`;
+    return;
+  }
+
+  const dubIds = (myDubs || []).map(d => d.id);
+  let likesList = [], commentsList = [];
+  if (dubIds.length > 0) {
+    const { data: l } = await sb.from('likes').select('dub_id').in('dub_id', dubIds);
+    const { data: c } = await sb.from('comments').select('dub_id').in('dub_id', dubIds);
+    likesList = l || [];
+    commentsList = c || [];
+  }
 
   document.getElementById('appView').innerHTML = `
     <div class="card" style="text-align:center; margin-bottom:12px;">
@@ -250,21 +264,28 @@ async function showProfile() {
       </button>
     </div>
     <div class="grid-2">
-      ${(myDubs||[]).map(d => `
-        <div style="position:relative; background:#0f172a; border-radius:10px; overflow:hidden; padding-bottom:6px;">
-          <video src="${d.video_url}" controls playsinline style="aspect-ratio:9/16; background:#000; width:100%; display:block;"></video>
-          <button onclick="deleteDub('${d.id}', '${d.video_url}')" style="position:absolute; top:6px; right:6px; background:rgba(239,68,68,0.9); color:#fff; border:none; border-radius:50%; width:28px; height:28px; font-size:14px; cursor:pointer;">🗑️</button>
-          <div style="display:flex; justify-content:space-around; align-items:center; padding-top:6px;">
-            <button onclick="toggleLike('${d.id}', this)" style="background:none; border:none; color:#fff; font-size:12px; cursor:pointer;">
-              ❤️ <span>${d.likes?.[0]?.count || 0}</span>
-            </button>
-            <button onclick="commentDub('${d.id}')" style="background:none; border:none; color:#22d3ee; font-size:12px; cursor:pointer;">
-              💬 <span>${d.comments?.[0]?.count || 0}</span>
-            </button>
+      ${(myDubs||[]).map(d => {
+        const nbLikes = likesList.filter(x => x.dub_id === d.id).length;
+        const nbComments = commentsList.filter(x => x.dub_id === d.id).length;
+        return `
+          <div style="position:relative; background:#0f172a; border-radius:10px; overflow:hidden; padding-bottom:6px;">
+            <video src="${d.video_url}" controls playsinline style="aspect-ratio:9/16; background:#000; width:100%; display:block;"></video>
+            <button onclick="deleteDub('${d.id}', '${d.video_url}')" style="position:absolute; top:6px; right:6px; background:rgba(239,68,68,0.9); color:#fff; border:none; border-radius:50%; width:28px; height:28px; font-size:14px; cursor:pointer;">🗑️</button>
+            <div style="display:flex; justify-content:space-around; align-items:center; padding-top:6px;">
+              <button onclick="toggleLike('${d.id}', this)" style="background:none; border:none; color:#fff; font-size:13px; cursor:pointer;">
+                ❤️ <span>${nbLikes}</span>
+              </button>
+              <button onclick="commentDub('${d.id}')" style="background:none; border:none; color:#22d3ee; font-size:13px; cursor:pointer;">
+                💬 <span>${nbComments}</span>
+              </button>
+            </div>
           </div>
-        </div>
-      `).join('')}
+        `;
+      }).join('')}
     </div>
+  `;
+}
+
   `;
 }
 
