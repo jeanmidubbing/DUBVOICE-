@@ -200,9 +200,33 @@ async function showProfile() {
       </button>
     </div>
     <div class="grid-2">
-      ${(myDubs||[]).map(d => `<video src="${d.video_url}" controls playsinline style="border-radius:10px; aspect-ratio:9/16; background:#000;"></video>`).join('')}
+      ${(myDubs||[]).map(d => `
+        <div style="position:relative;">
+          <video src="${d.video_url}" controls playsinline style="border-radius:10px; aspect-ratio:9/16; background:#000; width:100%;"></video>
+          <button onclick="deleteDub('${d.id}', '${d.video_url}')" style="position:absolute; top:6px; right:6px; background:rgba(239,68,68,0.9); color:#fff; border:none; border-radius:50%; width:28px; height:28px; font-size:14px; cursor:pointer;">🗑️</button>
+        </div>
+      `).join('')}
     </div>
   `;
+}
+
+async function deleteDub(dubId, videoUrl) {
+  if (!confirm("Supprimer définitivement cette vidéo ?")) return;
+
+  try {
+    const { error: dbErr } = await sb.from('dubs').delete().eq('id', dubId);
+    if (dbErr) throw dbErr;
+
+    const filePath = videoUrl.split('/videos/')[1];
+    if (filePath) {
+      await sb.storage.from('videos').remove([decodeURIComponent(filePath)]);
+    }
+
+    alert("🗑️ Vidéo supprimée !");
+    showProfile();
+  } catch (err) {
+    alert("❌ Erreur lors de la suppression : " + err.message);
+  }
 }
 
 async function uploadProfileVideo(input) {
