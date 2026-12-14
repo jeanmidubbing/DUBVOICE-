@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DubVoice</title>
-  <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #05070d; color: #e2e8f0; font-family: system-ui, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
@@ -81,6 +80,15 @@
       <button onclick="publishDub()" id="publishBtn" class="btn-cyan" style="width:100%; padding:10px;">🚀 Publier</button>
     </div>
   </div>
-  <script src="app.js"></script>
+  <script>
+    const s = document.createElement('script');
+    s.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    s.onload = () => {
+      const a = document.createElement('script');
+      a.src = 'app.js';
+      document.body.appendChild(a);
+    };
+    document.body.appendChild(s);
+  </script>
 </body>
 </html>
