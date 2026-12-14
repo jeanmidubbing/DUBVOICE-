@@ -250,12 +250,91 @@ async function toggleRecording() {
       }
       renderAnimId = requestAnimationFrame(drawFrame);
     }
+let renderAnimId = null;
+let audioCtx = null;
 
-    // 3. Combiner l'image du canevas + l'audio du micro
+async function toggleRecording() {
+  const btn = document.getElementById('recordBtn');
+  const preview = document.getElementById('studioPreview');
+  const cam = document.getElementById('liveCamPreview');
+  const mode = document.getElementById('dubModeSelect').value;
+
+  if (mediaRecorder && mediaRecorder.state === "recording") {
+    mediaRecorder.stop();
+    preview.pause();
+    if (renderAnimId) cancelAnimationFrame(renderAnimId);
+    stopStream();
+    btn.innerText = "🔄 Refaire la prise";
+    btn.style.background = "#f59e0b";
+    return;
+  }
+
+  try {
+    document.getElementById('recordedAudioPlayer').pause();
+    const needVideo = (mode === 'split_horizontal' || mode === 'overlay');
+    
+    // 1. Capture micro (+ caméra si mode overlay ou split)
+    activeStream = await navigator.mediaDevices.getUserMedia({ 
+      audio: true, 
+      video: needVideo ? { facingMode: "user" } : false 
+    });
+
+    if (needVideo) { 
+      cam.srcObject = activeStream; 
+      cam.muted = true;
+      cam.play();
+      cam.classList.remove('hidden'); 
+    } else { 
+      cam.classList.add('hidden'); 
+    }
+
+    // 2. Mixage Audio : Son d'origine + Voix du micro
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    
+    const dest = audioCtx.createMediaStreamDestination();
+    
+    // Piste 1 : Voix du micro
+    const micSource = audioCtx.createMediaStreamSource(activeStream);
+    micSource.connect(dest);
+
+    // Piste 2 : Son de la vidéo d'origine
+    const videoStream = preview.captureStream ? preview.captureStream() : preview.mozCaptureStream();
+    if (videoStream && videoStream.getAudioTracks().length > 0) {
+      const videoAudioSource = audioCtx.createMediaStreamSource(videoStream);
+      const videoGain = audioCtx.createGain();
+      // Utilise le volume réglé par l'utilisateur (50% par défaut)
+      videoGain.gain.value = preview.volume; 
+      videoAudioSource.connect(videoGain);
+      videoGain.connect(dest);
+    }
+
+    // 3. Canevas pour fusionner Vidéo d'origine + Caméra en superposition
+    const canvas = document.createElement('canvas');
+    canvas.width = preview.videoWidth || 720;
+    canvas.height = preview.videoHeight || 1280;
+    const ctx = canvas.getContext('2d');
+
+    function drawFrame() {
+      if (mode === 'split_horizontal' && needVideo) {
+        ctx.drawImage(preview, 0, 0, canvas.width, canvas.height / 2);
+        ctx.drawImage(cam, 0, canvas.height / 2, canvas.width, canvas.height / 2);
+      } else {
+        ctx.drawImage(preview, 0, 0, canvas.width, canvas.height);
+        if (needVideo && cam.readyState >= 2) {
+          const w = canvas.width * 0.30;
+          const h = (cam.videoHeight / cam.videoWidth) * w || w * 1.33;
+          ctx.drawImage(cam, canvas.width - w - 20, canvas.height - h - 20, w, h);
+        }
+      }
+      renderAnimId = requestAnimationFrame(drawFrame);
+    }
+
+    // 4. Combiner l'image du canevas + le mixage audio complet
     const canvasStream = canvas.captureStream(30);
     const combinedStream = new MediaStream([
       ...canvasStream.getVideoTracks(),
-      ...activeStream.getAudioTracks()
+      ...dest.stream.getAudioTracks()
     ]);
 
     recordedChunks = [];
@@ -278,9 +357,10 @@ async function toggleRecording() {
     btn.innerText = "⏹️ Arrêter la prise";
     btn.style.background = "#dc2626";
   } catch (err) {
-    alert("Erreur studio (vérifie micro/caméra) : " + err.message);
+    alert("Erreur studio : " + err.message);
   }
 }
+
 
 function updateVolumes() {
   const bgVol = parseFloat(document.getElementById('bgVolSlider').value);
