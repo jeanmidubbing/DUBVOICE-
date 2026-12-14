@@ -167,6 +167,7 @@ function openStudio(tid, title, url, pid) {
   selectedTemplate = tid; parentDub = pid; recordedBlob = null;
   document.getElementById('studioTitle').innerText = title;
   const preview = document.getElementById('studioPreview');
+  preview.crossOrigin = "anonymous";
   preview.src = url; preview.controls = true; preview.volume = 0.5;
   document.getElementById('downloadTemplateBtn').href = url;
   document.getElementById('previewMixBtn').classList.add('hidden');
@@ -188,6 +189,9 @@ function stopStream() {
   if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
 }
 
+
+let renderAnimId = null;
+
 async function toggleRecording() {
   const btn = document.getElementById('recordBtn');
   const preview = document.getElementById('studioPreview');
@@ -197,6 +201,7 @@ async function toggleRecording() {
   if (mediaRecorder && mediaRecorder.state === "recording") {
     mediaRecorder.stop();
     preview.pause();
+    if (renderAnimId) cancelAnimationFrame(renderAnimId);
     stopStream();
     btn.innerText = "🔄 Refaire la prise";
     btn.style.background = "#f59e0b";
@@ -206,15 +211,58 @@ async function toggleRecording() {
   try {
     document.getElementById('recordedAudioPlayer').pause();
     const needVideo = (mode === 'split_horizontal' || mode === 'overlay');
-    activeStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: needVideo ? { facingMode: "user" } : false });
-    if (needVideo) { cam.srcObject = activeStream; cam.classList.remove('hidden'); }
-    else { cam.classList.add('hidden'); }
+    
+    // 1. Capture micro (+ caméra si mode overlay ou split)
+    activeStream = await navigator.mediaDevices.getUserMedia({ 
+      audio: true, 
+      video: needVideo ? { facingMode: "user" } : false 
+    });
+
+    if (needVideo) { 
+      cam.srcObject = activeStream; 
+      cam.muted = true; // Évite l'écho
+      cam.play();
+      cam.classList.remove('hidden'); 
+    } else { 
+      cam.classList.add('hidden'); 
+    }
+
+    // 2. Créer le canevas pour fusionner Vidéo d'origine + Caméra en superposition
+    const canvas = document.createElement('canvas');
+    canvas.width = preview.videoWidth || 720;
+    canvas.height = preview.videoHeight || 1280;
+    const ctx = canvas.getContext('2d');
+
+    function drawFrame() {
+      if (mode === 'split_horizontal' && needVideo) {
+        // Écran divisé haut/bas
+        ctx.drawImage(preview, 0, 0, canvas.width, canvas.height / 2);
+        ctx.drawImage(cam, 0, canvas.height / 2, canvas.width, canvas.height / 2);
+      } else {
+        // Vidéo d'origine en plein écran
+        ctx.drawImage(preview, 0, 0, canvas.width, canvas.height);
+        // Superposition de la caméra en bas à droite (30% de la largeur)
+        if (needVideo && cam.readyState >= 2) {
+          const w = canvas.width * 0.30;
+          const h = (cam.videoHeight / cam.videoWidth) * w || w * 1.33;
+          ctx.drawImage(cam, canvas.width - w - 20, canvas.height - h - 20, w, h);
+        }
+      }
+      renderAnimId = requestAnimationFrame(drawFrame);
+    }
+
+    // 3. Combiner l'image du canevas + l'audio du micro
+    const canvasStream = canvas.captureStream(30);
+    const combinedStream = new MediaStream([
+      ...canvasStream.getVideoTracks(),
+      ...activeStream.getAudioTracks()
+    ]);
 
     recordedChunks = [];
-    mediaRecorder = new MediaRecorder(activeStream);
+    mediaRecorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm' });
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
     mediaRecorder.onstop = () => {
-      recordedBlob = new Blob(recordedChunks, { type: needVideo ? 'video/webm' : 'audio/webm' });
+      recordedBlob = new Blob(recordedChunks, { type: 'video/webm' });
       recordedUrl = URL.createObjectURL(recordedBlob);
       document.getElementById('recordedAudioPlayer').src = recordedUrl;
       document.getElementById('previewMixBtn').classList.remove('hidden');
@@ -223,12 +271,14 @@ async function toggleRecording() {
     };
 
     preview.currentTime = 0;
-    preview.play();
+    await preview.play();
+    drawFrame();
     mediaRecorder.start();
+
     btn.innerText = "⏹️ Arrêter la prise";
     btn.style.background = "#dc2626";
   } catch (err) {
-    alert("Autorise le micro/caméra : " + err.message);
+    alert("Erreur studio (vérifie micro/caméra) : " + err.message);
   }
 }
 
