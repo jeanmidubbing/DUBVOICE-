@@ -181,5 +181,21 @@ async function showProfile() {
   const { data: myDubs } = await sb.from('dubs').select('*').eq('user_id', currentUser.id);
   document.getElementById('appView').innerHTML = `<div class="card" style="text-align:center; margin-bottom:12px;"><h2 style="color:#22d3ee; font-size:16px;">@${currentProfile?.username}</h2><p style="font-size:12px; color:#94a3b8;">${(myDubs||[]).length} doublage(s)</p></div><div class="grid-2">${(myDubs||[]).map(d => `<video src="${d.video_url}" controls style="border-radius:10px; aspect-ratio:9/16;"></video>`).join('')}</div>`;
 }
+function showAdmin() {
+  document.getElementById('appView').innerHTML = `<div class="card"><h2 style="color:#c084fc; font-size:15px; margin-bottom:10px;">⚡ Ajouter une Bande Rythmo</h2><input id="tplTitle" type="text" placeholder="Titre de la scène" /><select id="tplCat"><option value="Homme">Homme</option><option value="Femme">Femme</option><option value="Duo">Duo</option></select><input id="tplFile" type="file" accept="video/mp4,video/*" /><button onclick="uploadTemplate()" class="btn-cyan" style="width:100%; background:#9333ea; color:#fff;">Envoyer</button></div>`;
+}
+
+async function uploadTemplate() {
+  const title = document.getElementById('tplTitle').value, category = document.getElementById('tplCat').value, file = document.getElementById('tplFile').files[0];
+  if (!title || !file) return alert("Titre et MP4 requis !");
+  const path = `templates/${Date.now()}_${file.name}`;
+  const { error } = await sb.storage.from('videos').upload(path, file);
+  if (error) return alert(error.message);
+  const { data: { publicUrl } } = sb.storage.from('videos').getPublicUrl(path);
+  await sb.from('rythmo_templates').insert({ title, category, video_url: publicUrl });
+  alert("✅ Bande rythmo ajoutée !"); showTemplates();
+}
+
+init();
 
     
