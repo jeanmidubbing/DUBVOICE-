@@ -207,6 +207,46 @@ async function uploadTemplate() {
   await sb.from('rythmo_templates').insert({ title, category, video_url: publicUrl });
   alert("✅ Bande rythmo ajoutée !"); showTemplates();
 }
+function showSearch() {
+  document.getElementById('appView').innerHTML = `
+    <div class="card" style="margin-bottom:12px;">
+      <h2 style="color:#22d3ee; font-size:15px; margin-bottom:10px;">🔍 Rechercher un doubleur</h2>
+      <div style="display:flex; gap:6px;">
+        <input id="searchInput" type="text" placeholder="Tape un pseudo (ex: Jeanmi)..." oninput="searchUsers()" style="margin-bottom:0;" />
+      </div>
+    </div>
+    <div id="searchResults"></div>
+  `;
+}
+
+async function searchUsers() {
+  const q = document.getElementById('searchInput').value.trim();
+  const box = document.getElementById('searchResults');
+  if (!q) { box.innerHTML = ''; return; }
+  const { data: users } = await sb.from('profiles').select('*').ilike('username', `%${q}%`).limit(15);
+  box.innerHTML = (users || []).map(u => `
+    <div onclick="viewPublicProfile('${u.id}', '${u.username.replace(/'/g, "\\'")}')" class="card" style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+      <span style="color:#22d3ee; font-weight:bold; font-size:14px;">@${u.username}</span>
+      <span style="font-size:11px; color:#94a3b8;">Voir ses doublages →</span>
+    </div>
+  `).join('') || '<p style="text-align:center; color:#94a3b8; font-size:12px;">Aucun utilisateur trouvé.</p>';
+}
+
+async function viewPublicProfile(userId, username) {
+  const view = document.getElementById('appView');
+  view.innerHTML = `<p style="text-align:center; color:#22d3ee; font-size:13px;">Chargement du profil de @${username}...</p>`;
+  const { data: userDubs } = await sb.from('dubs').select('*').eq('user_id', userId).order('created_at', { ascending: false });
+  view.innerHTML = `
+    <div class="card" style="text-align:center; margin-bottom:12px;">
+      <button onclick="showSearch()" style="float:left; background:none; border:none; color:#94a3b8; font-size:12px;">← Retour</button>
+      <h2 style="color:#22d3ee; font-size:16px;">@${username}</h2>
+      <p style="font-size:12px; color:#94a3b8; margin-top:4px;">${(userDubs || []).length} doublage(s) publié(s)</p>
+    </div>
+    <div class="grid-2">
+      ${(userDubs || []).map(d => `<video src="${d.video_url}" controls playsinline style="border-radius:10px; aspect-ratio:9/16; background:#000;"></video>`).join('') || '<p style="color:#94a3b8; font-size:12px; grid-column:span 2; text-align:center;">Ce doubleur n\'a pas encore publié de vidéo.</p>'}
+    </div>
+  `;
+}
 
 init();
 
