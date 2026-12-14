@@ -250,27 +250,38 @@ async function toggleLike(dubId, btn) {
 
   const { data: existing, error } = await sb
     .from('likes')
-    .select('id')
+    .select('user_id')
     .eq('user_id', currentUser.id)
     .eq('dub_id', dubId)
     .maybeSingle();
 
-  if (error) return;
+  if (error) {
+    alert("Erreur Supabase : " + error.message);
+    return;
+  }
 
   if (existing) {
-    const { error: delError } = await sb.from('likes').delete().eq('id', existing.id);
-    if (!delError) {
-      countSpan.innerText = Math.max(0, count - 1);
-      btn.style.color = '#ffffff';
-    }
+    const { error: delError } = await sb
+      .from('likes')
+      .delete()
+      .eq('user_id', currentUser.id)
+      .eq('dub_id', dubId);
+
+    if (delError) return alert("Erreur suppression : " + delError.message);
+    countSpan.innerText = Math.max(0, count - 1);
+    btn.style.color = '#ffffff';
   } else {
-    const { error: insError } = await sb.from('likes').insert({ user_id: currentUser.id, dub_id: dubId });
-    if (!insError) {
-      countSpan.innerText = count + 1;
-      btn.style.color = '#ef4444';
-    }
+    const { error: insError } = await sb
+      .from('likes')
+      .insert({ user_id: currentUser.id, dub_id: dubId });
+
+    if (insError) return alert("Erreur ajout : " + insError.message);
+    countSpan.innerText = count + 1;
+    btn.style.color = '#ef4444';
   }
 }
+
+
 
 function shareDub(url) { navigator.clipboard.writeText(url); alert("🔗 Lien copié !"); }
 async function showProfile() {
