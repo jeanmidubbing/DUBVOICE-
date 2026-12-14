@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DubVoice — Studio de Doublage SF</title>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    body { background-color: #05070d; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+    .sf-glow { box-shadow: 0 0 20px rgba(0, 240, 255, 0.25); }
+    .sf-border { border: 1px solid rgba(0, 240, 255, 0.25); }
+    .video-container { height: calc(100vh - 135px); max-width: 450px; margin: 0 auto; position: relative; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen select-none">
+
+  <!-- EN-TÊTE SF -->
+  <header class="flex items-center justify-between px-4 py-3 bg-[#090d1a] border-b border-cyan-500/20 sticky top-0 z-40">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+      <h1 class="text-xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500">DUBVOICE</h1>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="openAuthModal()" id="authBtn" class="text-xs px-3 py-1.5 rounded-full bg-cyan-500/10 text-cyan-300 sf-border hover:bg-cyan-500/20">Connexion</button>
+    </div>
+  </header>
+
+  <!-- FILTRES CATÉGORIES -->
+  <div class="flex justify-center gap-2 py-2 bg-[#070a14] border-b border-white/5 text-xs">
+    <button onclick="setFilter('ALL')" class="filter-btn px-3 py-1 rounded-full bg-cyan-500 text-black font-bold" data-cat="ALL">Pour Toi (Aléatoire)</button>
+    <button onclick="setFilter('Homme')" class="filter-btn px-3 py-1 rounded-full bg-white/5 text-slate-300" data-cat="Homme">Homme</button>
+    <button onclick="setFilter('Femme')" class="filter-btn px-3 py-1 rounded-full bg-white/5 text-slate-300" data-cat="Femme">Femme</button>
+    <button onclick="setFilter('Duo')" class="filter-btn px-3 py-1 rounded-full bg-white/5 text-slate-300" data-cat="Duo">Duo</button>
+  </div>
+
+  <!-- ZONE PRINCIPALE (FEED / STUDIO / PROFIL / ADMIN) -->
+  <main id="appView" class="flex-1 flex flex-col justify-center">
+    <!-- Chargé dynamiquement -->
+  </main>
+
+  <!-- BARRE DE NAVIGATION BASSE -->
+  <nav class="flex justify-around items-center py-2.5 bg-[#090d1a] border-t border-cyan-500/20 sticky bottom-0 z-40 text-xs">
+    <button onclick="showFeed()" class="flex flex-col items-center text-cyan-400">
+      <span class="text-lg">🎲</span><span>Aléatoire</span>
+    </button>
+    <button onclick="showTemplates()" class="flex flex-col items-center text-slate-300 hover:text-cyan-400">
+      <span class="text-lg">🎙️</span><span>Doubler</span>
+    </button>
+    <button onclick="showProfile()" class="flex flex-col items-center text-slate-300 hover:text-cyan-400">
+      <span class="text-lg">👤</span><span>Profil</span>
+    </button>
+    <button onclick="showAdmin()" id="adminNavBtn" class="hidden flex-col items-center text-purple-400">
+      <span class="text-lg">⚡</span><span>Admin</span>
+    </button>
+  </nav>
+
+  <!-- MODALE CONNEXION / INSCRIPTION -->
+  <div id="authModal" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#0d1326] p-6 rounded-2xl w-full max-w-sm sf-border sf-glow">
+      <h2 class="text-lg font-bold text-cyan-400 mb-4">Accès Terminal DubVoice</h2>
+      <input id="authUsername" type="text" placeholder="Pseudo (pour inscription)" class="w-full mb-3 p-2.5 rounded bg-black/50 border border-white/10 text-sm" />
+      <input id="authEmail" type="email" placeholder="Email" class="w-full mb-3 p-2.5 rounded bg-black/50 border border-white/10 text-sm" />
+      <input id="authPassword" type="password" placeholder="Mot de passe (6 car. min)" class="w-full mb-4 p-2.5 rounded bg-black/50 border border-white/10 text-sm" />
+      <div class="flex gap-2">
+        <button onclick="handleLogin()" class="flex-1 py-2 rounded bg-cyan-500 text-black font-bold text-sm">Connexion</button>
+        <button onclick="handleSignup()" class="flex-1 py-2 rounded bg-purple-600 text-white font-bold text-sm">Inscription</button>
+      </div>
+      <button onclick="closeAuthModal()" class="w-full mt-3 text-xs text-slate-400">Fermer</button>
+    </div>
+  </div>
+
+  <!-- MODALE STUDIO DE DOUBLAGE -->
+  <div id="studioModal" class="hidden fixed inset-0 bg-black/95 z-50 overflow-y-auto p-4">
+    <div class="max-w-md mx-auto bg-[#0d1326] p-5 rounded-2xl sf-border">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-cyan-400" id="studioTitle">Studio de Doublage</h3>
+        <button onclick="closeStudio()" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <video id="studioPreview" controls playsinline class="w-full rounded-xl bg-black aspect-[9/16] max-h-72 object-contain mb-3"></video>
+      
+      <!-- Option 1 : Télécharger pour CapCut / InShot -->
+      <a id="downloadTemplateBtn" href="#" download target="_blank" class="block w-full text-center py-2.5 mb-4 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold border border-white/15">
+        📥 Télécharger la bande rythmo (CapCut / InShot)
+      </a>
+
+      <!-- Option 2 : Enregistrement direct ou import -->
+      <div class="space-y-3 text-xs">
+        <label class="block text-slate-300 font-semibold">Mode de doublage / Duo :</label>
+        <select id="dubModeSelect" class="w-full p-2.5 rounded bg-black/60 border border-cyan-500/30 text-white">
+          <option value="voice_only">🎙️ Voix seule (sans caméra)</option>
+          <option value="split_horizontal">🌓 Duo Écran Splitté Horizontal</option>
+          <option value="overlay">🎭 Superposition sur la vidéo d'origine</option>
+          <option value="external_upload">📲 Vidéo montée ailleurs (CapCut / InShot)</option>
+        </select>
+
+        <div class="p-3 rounded-xl bg-black/40 border border-white/10">
+          <p class="mb-2 text-slate-400">Enregistre ta voix/vidéo ou importe ton fichier MP4 final :</p>
+          <input type="file" id="dubFileInput" accept="video/*,audio/*" capture="user" class="w-full text-xs text-slate-300" />
+        </div>
+
+        <input type="text" id="dubCaption" placeholder="Ajoute une légende ou @tag..." class="w-full p-2.5 rounded bg-black/60 border border-white/10" />
+        <button onclick="publishDub()" id="publishBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-bold text-sm sf-glow">
+          🚀 Publier sur DubVoice
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
