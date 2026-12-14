@@ -116,6 +116,21 @@
       <button onclick="publishDub()" id="publishBtn" class="btn-cyan">🚀 Publier</button>
     </div>
   </div>
+  <!-- MODALE COMMENTAIRES -->
+  <div id="commentsModal" class="modal hidden">
+    <div class="card" style="width:100%; max-width:400px; max-height:80vh; display:flex; flex-direction:column;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="color:#22d3ee; font-size:15px;">💬 Commentaires</h3>
+        <button onclick="closeComments()" style="background:none; border:none; color:#fff; font-size:22px;">&times;</button>
+      </div>
+      <div id="commentsList" style="flex:1; overflow-y:auto; margin-bottom:10px; max-height:45vh; display:flex; flex-direction:column; gap:8px;"></div>
+      <div style="display:flex; gap:6px;">
+        <input id="newCommentInput" type="text" placeholder="Écrire un commentaire..." style="margin-bottom:0; flex:1;" />
+        <button onclick="submitComment()" class="btn-cyan">Envoyer</button>
+      </div>
+    </div>
+  </div>
+
 
   <script>
     const s = document.createElement('script');
