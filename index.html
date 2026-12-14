@@ -139,7 +139,8 @@
     s.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
     s.onload = () => {
       const a = document.createElement('script');
-      a.src = 'app.js';
+      a.src = 'app.js?v=' + Date.now();
+
       document.body.appendChild(a);
     };
     document.body.appendChild(s);
