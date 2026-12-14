@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DubVoice — Studio de Doublage SF</title>
-  <script src="https://unpkg.com"></script>
+  <script src="https://jsdelivr.net"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #05070d; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
@@ -47,7 +47,7 @@
   </div>
 
   <main id="appView">
-    <p style="text-align:center; color:#22d3ee; font-size:13px;">Initialisation du terminal...</p>
+    <p style="text-align:center; color:#22d3ee; font-size:13px;">Chargement du flux...</p>
   </main>
 
   <nav>
@@ -57,7 +57,6 @@
     <button onclick="showAdmin()" id="adminNavBtn" class="hidden" style="color:#c084fc;"><span>⚡</span>Admin</button>
   </nav>
 
-  <!-- MODALE CONNEXION -->
   <div id="authModal" class="modal hidden">
     <div class="card" style="width:100%; max-width:360px;">
       <h2 style="color:#22d3ee; margin-bottom:14px; font-size:17px;">Accès Terminal DubVoice</h2>
@@ -72,7 +71,6 @@
     </div>
   </div>
 
-  <!-- MODALE STUDIO -->
   <div id="studioModal" class="modal hidden">
     <div class="card" style="width:100%; max-width:400px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -116,7 +114,7 @@
           document.getElementById('authBtn').innerText = '@' + (data?.username || 'Membre');
           if (data?.is_admin) document.getElementById('adminNavBtn').classList.remove('hidden');
         }
-      } catch (e) { console.log(e); }
+      } catch (e) {}
       showFeed();
     }
 
@@ -129,7 +127,7 @@
       const username = document.getElementById('authUsername').value || 'Doubleur_' + Math.floor(Math.random()*9999);
       const { error } = await sb.auth.signUp({ email, password, options: { data: { username } } });
       if (error) return alert("Erreur : " + error.message);
-      alert("Inscription réussie ! Si la confirmation email est activée, vérifie ta boîte mail, sinon connecte-toi.");
+      alert("Compte créé !");
       location.reload();
     }
 
@@ -150,8 +148,14 @@
 
     async function showFeed() {
       const view = document.getElementById('appView');
-      view.innerHTML = `<p style="text-align:center; color:#22d3ee; font-size:13px;">Recherche d'une transmission aléatoire...</p>`;
       const { data: dubs } = await sb.rpc('get_random_dubs', { limit_count: 15 });
 
       if (!dubs || dubs.length === 0) {
+        view.innerHTML = `<div class="card" style="text-align:center;"><p style="color:#94a3b8; margin-bottom:14px; font-size:13px;">Aucun doublage publié pour l'instant.</p><button onclick="showTemplates()" class="btn-cyan">🎙️ Choisir une bande rythmo</button></div>`;
+        return;
+      }
+
+      const dub = dubs[0];
+      const { data: author } = await sb.from('profiles').select('username').eq('id', dub.user_id).single();
+      let parentTag = '';
     
