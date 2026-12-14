@@ -45,12 +45,14 @@
     <button onclick="setFilter('Duo', this)" class="filter-btn">Duo</button>
   </div>
   <main id="appView"><p style="text-align:center; color:#22d3ee;">Connexion au serveur...</p></main>
-  <nav>
+    <nav>
     <button onclick="showFeed()"><span>🎲</span>Aléatoire</button>
     <button onclick="showTemplates()"><span>🎙️</span>Doubler</button>
+    <button onclick="showSearch()"><span>🔍</span>Chercher</button>
     <button onclick="showProfile()"><span>👤</span>Profil</button>
     <button onclick="showAdmin()" id="adminNavBtn" class="hidden" style="color:#c084fc;"><span>⚡</span>Admin</button>
-  </nav>
+    </nav>
+  
 
   <div id="authModal" class="modal hidden">
     <div class="card" style="width:100%; max-width:350px;">
