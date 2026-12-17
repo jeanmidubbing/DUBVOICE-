@@ -208,6 +208,15 @@ async function toggleRecording() {
 
   try {
     document.getElementById('recordedAudioPlayer').pause();
+        // Décompte visuel 3 - 2 - 1 sur le bouton
+    btn.disabled = true;
+    btn.style.background = "#8b5cf6";
+    for (let c = 3; c > 0; c--) {
+      btn.innerText = "⏳ Prêt ? " + c + "...";
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    btn.disabled = false;
+    
     const needVideo = (mode === 'split_horizontal' || mode === 'overlay');
     
     activeStream = await navigator.mediaDevices.getUserMedia({ 
