@@ -9,13 +9,19 @@ async function init() {
   try {
     const { data, error } = await sb.auth.getUser();
     if (error && error.message !== "Auth session missing!") throw error;
-    if (data?.user) {
+        if (data?.user) {
       currentUser = data.user;
       const { data: prof } = await sb.from('profiles').select('*').eq('id', currentUser.id).single();
+      if (prof?.is_banned) {
+        await sb.auth.signOut();
+        alert("⛔ Ton compte a été suspendu pour non-respect des règles.");
+        return location.reload();
+      }
       currentProfile = prof;
       document.getElementById('authBtn').innerText = '@' + (prof?.username || 'Membre');
       if (prof?.is_admin) document.getElementById('adminNavBtn').classList.remove('hidden');
     }
+
     showFeed();
   } catch (err) {
     document.getElementById('appView').innerHTML = '<div class="card" style="color:#f87171; font-size:12px;">Erreur : ' + err.message + '</div>';
