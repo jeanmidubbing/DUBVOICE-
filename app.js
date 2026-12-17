@@ -662,10 +662,15 @@ async function viewPublicProfile(userId, username) {
 
 async function commentDub(dubId) {
   activeCommentDubId = dubId;
-  const modal = document.getElementById('commentModal');
+  let modal = document.getElementById('commentModal');
+  if (!modal) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="commentModal" style="position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;"><div style="background:#0f172a;border:1px solid #22d3ee;border-radius:14px;width:100%;max-width:400px;padding:16px;color:#fff;"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><b style="color:#22d3ee;">💬 Avis</b><button onclick="closeCommentModal()" style="background:none;border:none;color:#fff;font-size:18px;">✕</button></div><div id="commentList" style="max-height:200px;overflow-y:auto;margin-bottom:10px;"></div><div style="display:flex;gap:6px;"><input id="commentInput" type="text" placeholder="Ton avis..." style="flex:1;padding:8px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #334155;"/><button onclick="submitComment()" style="background:#06b6d4;color:#000;font-weight:bold;border:none;border-radius:8px;padding:0 12px;">OK</button></div></div></div>');
+    modal = document.getElementById('commentModal');
+  }
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
   const list = document.getElementById('commentList');
-  if (modal) modal.classList.remove('hidden');
-  if (list) list.innerHTML = '<p style="color:#94a3b8; font-size:12px;">Chargement...</p>';
+  list.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Chargement...</p>';
 
   const { data: comments } = await sb.from('comments').select('*').eq('dub_id', dubId).order('created_at', { ascending: true });
   const userIds = [...new Set((comments || []).map(c => c.user_id))];
@@ -675,18 +680,14 @@ async function commentDub(dubId) {
     userMap = Object.fromEntries((profiles || []).map(p => [p.id, p.username]));
   }
 
-  if (list) {
-    if (!comments || comments.length === 0) {
-      list.innerHTML = '<p style="color:#94a3b8; font-size:12px;">Aucun commentaire pour le moment.</p>';
-    } else {
-      list.innerHTML = comments.map(c => '<div style="font-size:12px; margin-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:4px;"><b style="color:#22d3ee;">@' + (userMap[c.user_id] || 'Membre') + '</b> : ' + c.content + '</div>').join('');
-    }
-  }
+  list.innerHTML = (!comments || comments.length === 0)
+    ? '<p style="color:#94a3b8;font-size:12px;">Aucun avis pour le moment.</p>'
+    : comments.map(c => '<div style="font-size:12px;margin-bottom:6px;border-bottom:1px solid #1e293b;padding-bottom:4px;"><b style="color:#22d3ee;">@' + (userMap[c.user_id] || 'Membre') + '</b> : ' + c.content + '</div>').join('');
 }
 
 function closeCommentModal() {
   const modal = document.getElementById('commentModal');
-  if (modal) modal.classList.add('hidden');
+  if (modal) { modal.classList.add('hidden'); modal.style.display = 'none'; }
 }
 
 async function submitComment() {
@@ -695,12 +696,8 @@ async function submitComment() {
   const content = input ? input.value.trim() : '';
   if (!content || !activeCommentDubId) return;
 
-  const { error } = await sb.from('comments').insert({
-    user_id: currentUser.id,
-    dub_id: activeCommentDubId,
-    content: content
-  });
-  if (error) return alert(error.message);
+  const { error } = await sb.from('comments').insert({ user_id: currentUser.id, dub_id: activeCommentDubId, content });
+  if (error) return alert("Erreur : " + error.message);
   input.value = '';
   commentDub(activeCommentDubId);
 }
