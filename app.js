@@ -84,6 +84,21 @@ async function showFeed() {
     const { data: profiles } = await sb.from('profiles').select('id, username').in('id', userIds);
     userMap = Object.fromEntries((profiles || []).map(p => [p.id, p.username]));
   }
+  // Star de la semaine (badge en haut de l'écran)
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: weekLikes } = await sb.from('likes').select('dub_id').gte('created_at', sevenDaysAgo);
+  let oldBadge = document.getElementById('starBanner');
+  if (oldBadge) oldBadge.remove();
+  if (weekLikes && weekLikes.length > 0 && dubs) {
+    const owners = Object.fromEntries(dubs.map(d => [d.id, d.user_id]));
+    const scores = {};
+    weekLikes.forEach(l => { if (owners[l.dub_id]) scores[owners[l.dub_id]] = (scores[owners[l.dub_id]] || 0) + 1; });
+    const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+    if (sorted.length > 0) {
+      const best = sorted[0];
+      view.insertAdjacentHTML('beforebegin', '<div id="starBanner" style="background:linear-gradient(90deg,#f59e0b,#d97706); color:#000; text-align:center; padding:5px; border-radius:8px; font-size:12px; font-weight:bold; margin-bottom:6px;">👑 Star de la semaine : @' + (userMap[best[0]] || 'Membre') + ' (' + best[1] + ' ❤️)</div>');
+    }
+  }
 
   let html = '<div id="randomScrollFeed" style="height: calc(100vh - 140px); overflow-y: scroll; scroll-snap-type: y mandatory; border-radius: 14px; background: #000;">';
 
