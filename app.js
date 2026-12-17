@@ -471,7 +471,7 @@ async function showAdmin() {
   const view = document.getElementById('appView');
   view.innerHTML = '<p style="text-align:center; color:#c084fc;">Chargement des statistiques...</p>';
 
-  const { data: allProfiles } = await sb.from('profiles').select('id, username');
+  const { data: allProfiles } = await sb.from('profiles').select('id, username, is_banned');
   const { count: totalDubs } = await sb.from('dubs').select('*', { count: 'exact', head: true });
   const { data: recentLikes } = await sb.from('likes').select('user_id, dub_id');
 
@@ -493,11 +493,22 @@ async function showAdmin() {
   html += '</div></div>';
 
   html += '<div class="card" style="margin-bottom:12px;">';
-  html += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:6px;">👥 Profils créés (' + (allProfiles || []).length + ')</h3>';
-  html += '<div style="font-size:12px; color:#cbd5e1; max-height:100px; overflow-y:auto;">';
-  html += (allProfiles || []).map(p => '@' + (p.username || 'Membre')).join(', ') || 'Aucun membre';
+  html += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:6px;">👥 Modération des membres (' + (allProfiles || []).length + ')</h3>';
+  html += '<div style="font-size:12px; color:#cbd5e1; max-height:160px; overflow-y:auto;">';
+  (allProfiles || []).forEach(p => {
+    const safeName = (p.username || 'Membre').replace(/'/g, "\\'");
+    html += '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.05);">';
+    html += '<span>@' + (p.username || 'Membre') + (p.is_banned ? ' <b style="color:#ef4444;">(Banni)</b>' : '') + '</span>';
+    if (p.id !== currentUser.id) {
+      if (p.is_banned) {
+        html += '<button onclick="toggleBanUser(\'' + p.id + '\', \'' + safeName + '\', false)" style="background:#22c55e; color:#000; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">✅ Réintégrer</button>';
+      } else {
+        html += '<button onclick="toggleBanUser(\'' + p.id + '\', \'' + safeName + '\', true)" style="background:#ef4444; color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">🚫 Exclure</button>';
+      }
+    }
+    html += '</div>';
+  });
   html += '</div></div>';
-
   html += '<div class="card" style="margin-bottom:12px;">';
   html += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:8px;">❤️ Qui a liké récemment</h3>';
   if (recentLikes && recentLikes.length > 0) {
@@ -520,6 +531,34 @@ async function showAdmin() {
 
   view.innerHTML = html;
 }
+
+async function toggleBanUser(targetUserId, username, shouldBan) {
+  const msg = shouldBan 
+    ? "Exclure @" + username + " et supprimer TOUTES ses vidéos ?" 
+    : "Réintégrer @" + username + " sur DubVoice ?";
+  if (!confirm(msg)) return;
+
+  try {
+    const { error: banErr } = await sb.from('profiles').update({ is_banned: shouldBan }).eq('id', targetUserId);
+    if (banErr) throw banErr;
+
+    if (shouldBan) {
+      const { data: userDubs } = await sb.from('dubs').select('id, video_url').eq('user_id', targetUserId);
+      if (userDubs && userDubs.length > 0) {
+        const paths = userDubs.map(d => decodeURIComponent(d.video_url.split('/videos/')[1])).filter(Boolean);
+        if (paths.length > 0) await sb.storage.from('videos').remove(paths);
+        await sb.from('dubs').delete().eq('user_id', targetUserId);
+      }
+      alert("🚫 @" + username + " a été exclu et ses vidéos ont été supprimées.");
+    } else {
+      alert("✅ @" + username + " a été réintégré.");
+    }
+    showAdmin();
+  } catch (err) {
+    alert("❌ Erreur modération : " + err.message);
+  }
+}
+
 
 async function uploadTemplate() {
   const title = document.getElementById('tplTitle').value, category = document.getElementById('tplCat').value, file = document.getElementById('tplFile').files[0];
