@@ -428,8 +428,33 @@ async function showProfile() {
     likesList = l || [];
     commentsList = c || [];
   }
+  // Notifications personnelles (likes et avis reçus sur ses propres vidéos)
+  let notifHtml = '';
+  if (dubIds.length > 0) {
+    const { data: recentLikes } = await sb.from('likes').select('user_id, dub_id, created_at').in('dub_id', dubIds).neq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(5);
+    const { data: recentComs } = await sb.from('comments').select('user_id, dub_id, content, created_at').in('dub_id', dubIds).neq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(5);
+    const rLikes = recentLikes || [];
+    const rComs = recentComs || [];
+    const actorIds = Array.from(new Set(rLikes.map(x => x.user_id).concat(rComs.map(x => x.user_id))));
+    if (actorIds.length > 0) {
+      const { data: actors } = await sb.from('profiles').select('id, username').in('id', actorIds);
+      const actorMap = Object.fromEntries((actors || new Array()).map(a => [a.id, a.username]));
+      const dubTitleMap = Object.fromEntries((myDubs || new Array()).map(d => [d.id, d.caption || 'ta vidéo']));
+      const allNotifs = rLikes.map(l => ({ time: l.created_at || '', text: '❤️ <b>@' + (actorMap[l.user_id] || 'Un membre') + '</b> a aimé <i>"' + dubTitleMap[l.dub_id] + '"</i>' }))
+        .concat(rComs.map(c => ({ time: c.created_at || '', text: '💬 <b>@' + (actorMap[c.user_id] || 'Un membre') + '</b> sur <i>"' + dubTitleMap[c.dub_id] + '"</i> : "' + c.content + '"' })))
+        .sort((a, b) => (b.time > a.time ? 1 : -1)).slice(0, 6);
 
-  let html = '<div class="card" style="text-align:center; margin-bottom:12px;">';
+      if (allNotifs.length > 0) {
+        notifHtml += '<div class="card" style="margin-bottom:12px; border:1px solid #22d3ee; text-align:left;">';
+        notifHtml += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:6px;">🔔 Tes dernières interactions</h3>';
+        notifHtml += allNotifs.map(n => '<div style="font-size:12px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">' + n.text + '</div>').join('');
+        notifHtml += '</div>';
+      }
+    }
+  }
+    let html = notifHtml + '<div class="card" style="text-align:center; margin-bottom:12px;">';
+   
+  
   html += '<h2 style="color:#22d3ee; font-size:16px;">@' + (currentProfile?.username || '') + '</h2>';
   html += '<p style="font-size:12px; color:#94a3b8; margin-bottom:10px;">' + (myDubs || []).length + ' doublage(s)</p>';
   html += '<input type="file" id="profileVideoInput" accept="video/mp4,video/quicktime,video/webm,video/*" class="hidden" onchange="uploadProfileVideo(this)" />';
