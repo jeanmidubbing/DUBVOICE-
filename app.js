@@ -686,6 +686,14 @@ async function viewPublicProfile(userId, username) {
   view.innerHTML = html;
 }
 
+function replyToComment(username) {
+  const input = document.getElementById('commentInput');
+  if (input) {
+    input.value = '@' + username + ' ';
+    input.focus();
+  }
+}
+
 async function commentDub(dubId) {
   activeCommentDubId = dubId;
   let modal = document.getElementById('commentModal');
@@ -699,17 +707,25 @@ async function commentDub(dubId) {
   list.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Chargement...</p>';
 
   const { data: comments } = await sb.from('comments').select('*').eq('dub_id', dubId).order('created_at', { ascending: true });
-  const userIds = [...new Set((comments || []).map(c => c.user_id))];
+  const userIds = Array.from(new Set((comments || new Array()).map(c => c.user_id)));
   let userMap = {};
   if (userIds.length > 0) {
     const { data: profiles } = await sb.from('profiles').select('id, username').in('id', userIds);
-    userMap = Object.fromEntries((profiles || []).map(p => [p.id, p.username]));
+    userMap = Object.fromEntries((profiles || new Array()).map(p => [p.id, p.username]));
   }
 
   list.innerHTML = (!comments || comments.length === 0)
     ? '<p style="color:#94a3b8;font-size:12px;">Aucun avis pour le moment.</p>'
-    : comments.map(c => '<div style="font-size:12px;margin-bottom:6px;border-bottom:1px solid #1e293b;padding-bottom:4px;"><b style="color:#22d3ee;">@' + (userMap[c.user_id] || 'Membre') + '</b> : ' + c.content + '</div>').join('');
+    : comments.map(c => {
+        const author = userMap[c.user_id] || 'Membre';
+        const safeAuthor = author.replace(/'/g, "\\'");
+        return '<div style="font-size:12px;margin-bottom:6px;border-bottom:1px solid #1e293b;padding-bottom:4px;display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">' +
+               '<div><b style="color:#22d3ee;">@' + author + '</b> : ' + c.content + '</div>' +
+               '<button onclick="replyToComment(\'' + safeAuthor + '\')" style="background:none;border:none;color:#94a3b8;font-size:11px;cursor:pointer;white-space:nowrap;">↩️ Répondre</button>' +
+               '</div>';
+      }).join('');
 }
+
 
 function closeCommentModal() {
   const modal = document.getElementById('commentModal');
