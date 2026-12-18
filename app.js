@@ -553,7 +553,8 @@ async function showAdmin() {
   (allProfiles || []).forEach(p => {
     const safeName = (p.username || 'Membre').replace(/'/g, "\\'");
     html += '<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.05);">';
-    html += '<span>@' + (p.username || 'Membre') + (p.is_banned ? ' <b style="color:#ef4444;">(Banni)</b>' : '') + '</span>';
+        html += '<span onclick="viewPublicProfile(\'' + p.id + '\', \'' + safeName + '\')" style="color:#22d3ee; font-weight:bold; cursor:pointer; text-decoration:underline;">@' + (p.username || 'Membre') + (p.is_banned ? ' <b style="color:#ef4444;">(Banni)</b>' : '') + '</span>';
+
     if (p.id !== currentUser.id) {
       if (p.is_banned) {
         html += '<button onclick="toggleBanUser(\'' + p.id + '\', \'' + safeName + '\', false)" style="background:#22c55e; color:#000; border:none; border-radius:6px; padding:3px 8px; font-size:11px; cursor:pointer;">✅ Réintégrer</button>';
