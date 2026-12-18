@@ -428,30 +428,33 @@ async function showProfile() {
     likesList = l || [];
     commentsList = c || [];
   }
-  // Notifications personnelles (likes et avis reçus sur ses propres vidéos)
+    // Notifications personnelles (likes, avis sur ses vidéos et réponses @pseudo)
   let notifHtml = '';
-  if (dubIds.length > 0) {
-    const { data: recentLikes } = await sb.from('likes').select('user_id, dub_id, created_at').in('dub_id', dubIds).neq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(5);
-    const { data: recentComs } = await sb.from('comments').select('user_id, dub_id, content, created_at').in('dub_id', dubIds).neq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(5);
-    const rLikes = recentLikes || [];
-    const rComs = recentComs || [];
-    const actorIds = Array.from(new Set(rLikes.map(x => x.user_id).concat(rComs.map(x => x.user_id))));
-    if (actorIds.length > 0) {
-      const { data: actors } = await sb.from('profiles').select('id, username').in('id', actorIds);
-      const actorMap = Object.fromEntries((actors || new Array()).map(a => [a.id, a.username]));
-      const dubTitleMap = Object.fromEntries((myDubs || new Array()).map(d => [d.id, d.caption || 'ta vidéo']));
-      const allNotifs = rLikes.map(l => ({ time: l.created_at || '', text: '❤️ <b>@' + (actorMap[l.user_id] || 'Un membre') + '</b> a aimé <i>"' + dubTitleMap[l.dub_id] + '"</i>' }))
-        .concat(rComs.map(c => ({ time: c.created_at || '', text: '💬 <b>@' + (actorMap[c.user_id] || 'Un membre') + '</b> sur <i>"' + dubTitleMap[c.dub_id] + '"</i> : "' + c.content + '"' })))
-        .sort((a, b) => (b.time > a.time ? 1 : -1)).slice(0, 6);
+  const myTag = currentProfile?.username ? '@' + currentProfile.username : null;
+  const rLikes = dubIds.length > 0 ? ((await sb.from('likes').select('user_id, dub_id, created_at').in('dub_id', dubIds).neq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(5)).data || new Array()) : new Array();
+  const rComs = dubIds.length > 0 ? ((await sb.from('comments').select('id, user_id, dub_id, content, created_at').in('dub_id', dubIds).neq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(5)).data || new Array()) : new Array();
+  const rReplies = myTag ? ((await sb.from('comments').select('id, user_id, dub_id, content, created_at').ilike('content', '%' + myTag + '%').neq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(5)).data || new Array()) : new Array();
 
-      if (allNotifs.length > 0) {
-        notifHtml += '<div class="card" style="margin-bottom:12px; border:1px solid #22d3ee; text-align:left;">';
-        notifHtml += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:6px;">🔔 Tes dernières interactions</h3>';
-        notifHtml += allNotifs.map(n => '<div style="font-size:12px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">' + n.text + '</div>').join('');
-        notifHtml += '</div>';
-      }
+  const actorIds = Array.from(new Set(rLikes.map(x => x.user_id).concat(rComs.map(x => x.user_id)).concat(rReplies.map(x => x.user_id))));
+  if (actorIds.length > 0) {
+    const { data: actors } = await sb.from('profiles').select('id, username').in('id', actorIds);
+    const actorMap = Object.fromEntries((actors || new Array()).map(a => [a.id, a.username]));
+    const dubTitleMap = Object.fromEntries((myDubs || new Array()).map(d => [d.id, d.caption || 'ta vidéo']));
+    const seenComIds = new Set();
+    const replyNotifs = rReplies.map(r => { seenComIds.add(r.id); return { time: r.created_at || '', text: '↩️ <b>@' + (actorMap[r.user_id] || 'Un membre') + '</b> t\'a répondu : "' + r.content + '"' }; });
+    const comNotifs = rComs.filter(c => !seenComIds.has(c.id)).map(c => ({ time: c.created_at || '', text: '💬 <b>@' + (actorMap[c.user_id] || 'Un membre') + '</b> sur <i>"' + dubTitleMap[c.dub_id] + '"</i> : "' + c.content + '"' }));
+    const likeNotifs = rLikes.map(l => ({ time: l.created_at || '', text: '❤️ <b>@' + (actorMap[l.user_id] || 'Un membre') + '</b> a aimé <i>"' + dubTitleMap[l.dub_id] + '"</i>' }));
+
+    const allNotifs = replyNotifs.concat(comNotifs).concat(likeNotifs).sort((a, b) => (b.time > a.time ? 1 : -1)).slice(0, 6);
+    if (allNotifs.length > 0) {
+      notifHtml += '<div class="card" style="margin-bottom:12px; border:1px solid #22d3ee; text-align:left;">';
+      notifHtml += '<h3 style="color:#22d3ee; font-size:13px; margin-bottom:6px;">🔔 Tes dernières interactions</h3>';
+      notifHtml += allNotifs.map(n => '<div style="font-size:12px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">' + n.text + '</div>').join('');
+      notifHtml += '</div>';
     }
   }
+
+  
     let html = notifHtml + '<div class="card" style="text-align:center; margin-bottom:12px;">';
    
   
